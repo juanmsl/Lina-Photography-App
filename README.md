@@ -17,7 +17,7 @@ Requires Node 24 (`.nvmrc`) and pnpm 11.10.0 (`packageManager`; `corepack enable
 `engines` and `engineStrict`.
 
 ```sh
-pnpm install   # also downloads Electron (allowed in pnpm-workspace.yaml)
+pnpm install   # its postinstall downloads the Electron binary
 pnpm dev       # the app with hot reload
 pnpm build     # type check + build to out/
 pnpm start     # run the built app
