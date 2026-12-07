@@ -72,7 +72,7 @@ export const readSecrets = async (): Promise<Secrets> => {
 
   for (const [name, value] of Object.entries(stored)) {
     try {
-      secrets[name as keyof Secrets] = safeStorage.decryptString(Buffer.from(value, 'base64'));
+      secrets[name as keyof Secrets] = (await safeStorage.decryptStringAsync(Buffer.from(value, 'base64'))).result;
     } catch {
       // Encrypted by another user or computer: treat it as not saved.
     }
@@ -85,7 +85,7 @@ const writeSecrets = async (secrets: Secrets) => {
   const stored: Record<string, string> = {};
 
   for (const [name, value] of Object.entries(secrets)) {
-    if (value) stored[name] = safeStorage.encryptString(value).toString('base64');
+    if (value) stored[name] = (await safeStorage.encryptStringAsync(value)).toString('base64');
   }
 
   await writeJson(secretsFile(), stored);
@@ -130,14 +130,14 @@ export const settingsView = async (): Promise<SettingsView> => {
     },
     publishing: { deployHookSaved: Boolean(secrets.deployHookUrl), lastPublishedAt: plain.lastPublishedAt },
     watermark: plain.watermark,
-    encryptionAvailable: safeStorage.isEncryptionAvailable(),
+    encryptionAvailable: await safeStorage.isAsyncEncryptionAvailable(),
   };
 };
 
 export const saveSettings = async (input: SettingsInput) => {
   const wantsSecret = Boolean(input.cloudinaryUrl?.trim() || input.sanityToken?.trim() || input.deployHookUrl?.trim());
 
-  if (wantsSecret && !safeStorage.isEncryptionAvailable()) {
+  if (wantsSecret && !(await safeStorage.isAsyncEncryptionAvailable())) {
     throw new Error('Este computador no permite guardar secretos de forma segura (Llavero no disponible).');
   }
 

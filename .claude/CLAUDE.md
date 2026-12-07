@@ -10,11 +10,16 @@ the content of https://linanieto.com, whose repo is `lina-nieto` (github.com/jua
 
 ## Status (December 2026)
 
-- No GitHub remote yet. `main` has the first delivery (settings and library); `feat/upload-versions-publishing`
-  has the rest (03 inbox and uploads, 02 versions, watermark, publishing, packaging) and is not merged.
-- Never tested against the real Cloudinary and Sanity accounts nor on macOS: the first real run is pending.
-- The site must have `feat/publish-urls-from-revelado` (lina-nieto) merged before publishing from the app;
-  otherwise its build ignores the `urls` the app writes and keeps signing with `CLOUDINARY_URL`.
+- Remote: github.com/juanmsl/Lina-Photography-App. `main` has the first delivery (settings and library);
+  `feat/upload-versions-publishing` has the rest (03 inbox and uploads, 02 versions, watermark, publishing,
+  packaging) and `fix/first-macos-run` the fixes from the first real run; neither is merged.
+- First real run (2026-12-07, macOS, real accounts): settings, connection checks, library, editing, import, upload
+  to a project, versions and the unsigned package work. Not yet tried from the app: regenerating versions,
+  applying the watermark and publishing.
+- The site's `feat/publish-urls-from-revelado` is merged into lina-nieto `main` (#56): its build uses the `urls`
+  the app publishes.
+- Polpo's `*.Controller` inputs never mark a react-hook-form field dirty: use `useChangedFields`, not
+  `formState.isDirty`/`dirtyFields`. Theme tokens go in `@theme static` (Polpo reads them from inline styles).
 - App data while testing: `~/Library/Application Support/lina-revelado-app/` (settings.json, secrets.json,
   inbox.json, imports/). Deleting the folder resets the app; the secrets are then asked again.
 

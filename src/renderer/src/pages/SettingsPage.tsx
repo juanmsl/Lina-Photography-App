@@ -14,6 +14,7 @@ import {
 
 import { api } from '../api';
 import { WatermarkCard } from '../components/WatermarkCard';
+import { useChangedFields } from '../use-changed-fields';
 
 import type { CheckResult, Library, SettingsInput, SettingsView } from '../../../shared/api';
 import type { IconType } from 'react-icons';
@@ -118,7 +119,8 @@ export const SettingsPage = ({ settings, onSaved, onLibrary, onPublish, isPublis
   const [error, setError] = useState<string | null>(null);
   const cloudinary = useCheck(api.checkCloudinary);
   const sanity = useCheck(api.checkSanity);
-  const { isDirty, isSubmitting } = methods.formState;
+  const { isSubmitting } = methods.formState;
+  const { isDirty } = useChangedFields(methods);
 
   const save = methods.handleSubmit(async values => {
     setError(null);

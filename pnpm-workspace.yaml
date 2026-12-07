@@ -1,5 +1,6 @@
 allowBuilds:
-  # Downloads the Electron binary on install.
+  # Electron >= 45 has no install script: the binary is fetched by the package.json
+  # postinstall (install-electron). Kept in case a version brings the script back.
   electron: true
   esbuild: true
   # Only for Windows installers, which this app does not build.

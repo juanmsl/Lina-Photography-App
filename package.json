@@ -11,6 +11,7 @@
     "pnpm": "^11.10.0"
   },
   "scripts": {
+    "postinstall": "install-electron",
     "dev": "electron-vite dev",
     "build": "tsc -b && electron-vite build",
     "start": "electron-vite preview",

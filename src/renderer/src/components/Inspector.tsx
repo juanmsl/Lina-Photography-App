@@ -4,6 +4,7 @@ import { FormProvider, useForm, type FieldValues } from 'react-hook-form';
 import { LuFileUp, LuLayers, LuLock, LuSave } from 'react-icons/lu';
 
 import { projectsWith } from '../status';
+import { useChangedFields } from '../use-changed-fields';
 
 import { StatusBadge } from './StatusBadge';
 
@@ -28,7 +29,7 @@ const Fact = ({ label, value }: { label: string; value: string }) => (
 );
 
 /**
- * A form that saves only the fields that changed. `toPatch` turns the dirty
+ * A form that saves only the fields that changed (see useChangedFields). `toPatch` turns the dirty
  * values into the change for Sanity; the form resets to the saved values.
  */
 const EditForm = <T extends FieldValues>({
@@ -42,16 +43,14 @@ const EditForm = <T extends FieldValues>({
 }) => {
   const methods = useForm<T>({ defaultValues: defaultValues as never });
   const [error, setError] = useState<string | null>(null);
-  const { isDirty, isSubmitting, dirtyFields } = methods.formState;
+  const { isSubmitting } = methods.formState;
+  const { isDirty, changed: changedFields } = useChangedFields(methods);
 
   const submit = methods.handleSubmit(async values => {
     setError(null);
 
     const changed = Object.fromEntries(
-      Object.keys(dirtyFields).map(name => [
-        name,
-        typeof values[name] === 'string' ? values[name].trim() : values[name],
-      ]),
+      changedFields.map(name => [name, typeof values[name] === 'string' ? values[name].trim() : values[name]]),
     ) as Partial<T>;
 
     try {
