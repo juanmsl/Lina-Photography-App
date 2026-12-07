@@ -4,15 +4,16 @@ Desktop app (Electron, macOS) to manage the photos of Lina Nieto's portfolio. Ju
 the content of https://linanieto.com, whose repo is `lina-nieto` (github.com/juanmsl/lina-photography-portfolio).
 
 - Figma: file `vgZil4fQiwJg4EKcjhsOje`, page "Pantallas" (01 Organizar, 02 Versiones, 03 Sin organizar,
-  04 Configuración) and "Recursos" (components and color variables).
+  04 Configuración, 05 Eliminar foto — confirmación, and the frame "Diálogo · si la foto es portada") and
+  "Recursos" (components and color variables).
 - Read `README.md` first: commands, structure, settings, what exists and what is next.
 - `.claude/skills/polpo`: how to use the Polpo UI library (copied from lina-nieto). Use it for all UI, never another kit.
 
 ## Status (December 2026)
 
-- Remote: github.com/juanmsl/Lina-Photography-App. `main` has the first delivery (settings and library);
-  `feat/upload-versions-publishing` has the rest (03 inbox and uploads, 02 versions, watermark, publishing,
-  packaging) and `fix/first-macos-run` the fixes from the first real run; neither is merged.
+- Remote: github.com/juanmsl/Lina-Photography-App. `main` has every screen (01–04), uploads, versions, watermark,
+  publishing and packaging (#1), plus the fixes from the first real run (#2).
+- Next to build: **delete a photo** (designed in Figma, not built yet; see Decisions → Deleting a photo).
 - First real run (2026-12-07, macOS, real accounts): settings, connection checks, library, editing, import, upload
   to a project, versions and the unsigned package work. Not yet tried from the app: regenerating versions,
   applying the watermark and publishing.
@@ -58,7 +59,26 @@ Electron + electron-vite, React 19, TypeScript, Polpo UI, Tailwind v4. Node 24 a
   tile size for the same settings.
 - Uploads: web copy (JPEG, ≤ 3000 px, < 10 MB) made with Electron's nativeImage; never upload over a file name that
   already exists in Sanity.
+- Deleting a photo (Figma "05 · Eliminar foto — confirmación" and "Diálogo · si la foto es portada"):
+  - Entry points: "Eliminar foto" at the end of the photo inspector (01, after a divider, alert color) and in the
+    header of 02 (it replaces "Quitar de Cloudinary"). Both open the same confirmation dialog.
+  - The dialog shows the thumbnail, title and file, and lists what is deleted: the original and its versions in
+    Cloudinary (`lina/photos/<name>`), the photo document in Sanity, and its place in every project that uses it
+    (gallery, preview, cover). It says it cannot be undone and that linanieto.com stops showing it on the next
+    publication. Buttons: "Cancelar" and "Eliminar foto" (Botón variant "Peligro").
+  - If the photo is the cover of a project, the dialog asks for the new cover (a select with that project's other
+    photos) and "Eliminar foto" stays disabled until one is chosen: a project must never be left without a cover,
+    because the site's `pnpm content` fails the build on a missing cover.
+  - Order in the main process, so a failure halfway never leaves dangling references in Sanity: (1) one Sanity
+    transaction that removes the photo from every project's gallery and preview rows (dropping rows left empty)
+    and sets the new cover where needed, (2) delete the `photo-<key>` document, (3) delete the original and its
+    derived versions in Cloudinary with `invalidate: true`. If (3) fails, report it: the file is orphaned but the
+    site is consistent.
+  - Photos in "03 · Sin organizar" are not deleted with this flow: "Quitar de la lista" already removes the local
+    copy.
+  - Ask Juan before trying it with a real photo.
 - Packaging: every package is a devDependency and main/preload bundle their deps, so the app ships no node_modules.
 - Look: Cuarto oscuro (dark only). Sizes in the UI use the `t-*` utilities, not `text-<size>`, because Polpo's `cn`
   drops `text-<size>` next to a text color. Buttons use `color='primary'` (bone): Polpo's default gray is invisible
-  on this background.
+  on this background. Destructive actions use the Figma Botón variant "Peligro": coral fill with ink text
+  (Polpo `color='alert'`), and a text button in coral when it only opens a confirmation.
