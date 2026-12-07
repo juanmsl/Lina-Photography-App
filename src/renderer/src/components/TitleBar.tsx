@@ -16,6 +16,8 @@ type Props = {
   onImport: () => void;
   onPublish: () => void;
   isPublishing: boolean;
+  /** Sanity documents changed since the last publication. */
+  unpublished: number;
 };
 
 /**
@@ -34,6 +36,7 @@ export const TitleBar = ({
   onImport,
   onPublish,
   isPublishing,
+  unpublished,
 }: Props) => {
   const connected = Boolean(settings?.cloudinary.saved && settings.sanity.projectId);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -90,14 +93,20 @@ export const TitleBar = ({
           <LuPlus /> Importar fotos
         </Button>
         <Button
-          color='accent'
+          color={unpublished ? 'accent' : 'primary'}
+          variant={unpublished ? 'solid' : 'outlined'}
           size='small'
           onClick={onPublish}
           isLoading={isPublishing}
           disabled={!connected}
-          title='Firma las direcciones de las fotos en Sanity y pide a Vercel que publique el sitio'
+          title={
+            unpublished
+              ? `${unpublished === 1 ? 'Hay 1 cambio' : `Hay ${unpublished} cambios`} en Sanity que linanieto.com todavía no muestra. Publicar firma las direcciones de las fotos y pide a Vercel que construya el sitio.`
+              : 'Firma las direcciones de las fotos en Sanity y pide a Vercel que publique el sitio'
+          }
         >
-          <LuGlobe /> Publicar
+          <LuGlobe />{' '}
+          {unpublished ? `Publicar · ${unpublished} ${unpublished === 1 ? 'cambio' : 'cambios'}` : 'Publicar'}
         </Button>
         <Button
           color='primary'

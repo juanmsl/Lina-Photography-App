@@ -95,6 +95,9 @@ Electron + electron-vite, React 19, TypeScript, Polpo UI, Tailwind v4. Node 24 a
   The site's build fails on a project without cover, so a project is only created with a photo: from the library it
   asks for the cover; from 03 it is created when its first photo uploads. "Solo asignar" in 03 only remembers the
   project on the inbox item (inbox.json): nothing is written to Sanity before uploading.
+- Publishing stays manual: only "Publicar" signs the URLs and calls the Deploy Hook. Every Sanity write outside
+  publishing records the document ID in settings.json `unpublished`, and the button turns gold with
+  "Publicar · N cambios". A successful deploy clears the IDs that were pending when it started.
 - Packaging: every package is a devDependency and main/preload bundle their deps, so the app ships no node_modules.
 - Look: Cuarto oscuro (dark only). Sizes in the UI use the `t-*` utilities, not `text-<size>`, because Polpo's `cn`
   drops `text-<size>` next to a text color. Buttons use `color='primary'` (bone): Polpo's default gray is invisible

@@ -129,8 +129,10 @@ export const App = () => {
 
     try {
       const result = await api.publish();
+      const next = await api.getSettings();
 
-      setSettings(await api.getSettings());
+      setSettings(next);
+      setLibrary(current => current && { ...current, unpublished: next.publishing.unpublished });
       setNotice({
         text: result.deployed
           ? `Publicado: ${result.signed} fotos firmadas. Vercel está construyendo linanieto.com.`
@@ -234,6 +236,7 @@ export const App = () => {
         onImport={() => void importPhotos()}
         onPublish={() => void publish()}
         isPublishing={publishing}
+        unpublished={library?.unpublished ?? 0}
       />
       {notice && (
         <div

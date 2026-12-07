@@ -71,7 +71,7 @@ export const loadLibrary = async (): Promise<Library> => {
     warnings.push(`No se pudo leer Cloudinary: ${(error as Error).message}`);
   }
 
-  const { changed } = await readPlain();
+  const { changed, unpublished } = await readPlain();
   const stale = new Set(changed);
   const photos: Array<Photo> = raw.photos.map(p => {
     const photo = clean(p);
@@ -100,6 +100,7 @@ export const loadLibrary = async (): Promise<Library> => {
     photos,
     loadedAt: new Date().toISOString(),
     warnings,
+    unpublished: unpublished.length,
   };
 };
 
