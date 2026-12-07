@@ -16,8 +16,8 @@ the content of https://linanieto.com, whose repo is `lina-nieto` (github.com/jua
 - Delete a photo is built (`feat/delete-photo`; see Decisions → Deleting a photo) and was tried on 2026-12-07 with a
   test photo that was the cover of Macro: Macro came back identical and the photo left Sanity and Cloudinary.
 - Moving photos between projects, choosing the cover and reordering a gallery are built (`feat/move-and-order`,
-  stacked on `feat/delete-photo`). Their Sanity mutations were checked with `dryRun` against the real dataset; not
-  yet saved for real.
+  stacked on `feat/delete-photo`). Tried for real on 2026-12-07: Macro's gallery reordered and
+  restored, glass-roses moved to Belleza and back; both projects came back identical.
 - EXIF on import is built (`feat/exif-import`, stacked on `feat/move-and-order`): `exifr` reads the original
   file's bytes (bundled, it cannot load `node:fs` by itself, so never give it a path).
 - First real run (2026-12-07, macOS, real accounts): settings, connection checks, library, editing, import, upload
