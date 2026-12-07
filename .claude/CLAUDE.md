@@ -6,7 +6,17 @@ the content of https://linanieto.com, whose repo is `lina-nieto` (github.com/jua
 - Figma: file `vgZil4fQiwJg4EKcjhsOje`, page "Pantallas" (01 Organizar, 02 Versiones, 03 Sin organizar,
   04 Configuración) and "Recursos" (components and color variables).
 - Read `README.md` first: commands, structure, settings, what exists and what is next.
-- `.claude/skills/polpo` is not vendored here: use the Polpo UI library (ui.juanmsl.com) for all UI, never another kit.
+- `.claude/skills/polpo`: how to use the Polpo UI library (copied from lina-nieto). Use it for all UI, never another kit.
+
+## Status (December 2026)
+
+- No GitHub remote yet. `main` has the first delivery (settings and library); `feat/upload-versions-publishing`
+  has the rest (03 inbox and uploads, 02 versions, watermark, publishing, packaging) and is not merged.
+- Never tested against the real Cloudinary and Sanity accounts nor on macOS: the first real run is pending.
+- The site must have `feat/publish-urls-from-revelado` (lina-nieto) merged before publishing from the app;
+  otherwise its build ignores the `urls` the app writes and keeps signing with `CLOUDINARY_URL`.
+- App data while testing: `~/Library/Application Support/lina-revelado-app/` (settings.json, secrets.json,
+  inbox.json, imports/). Deleting the folder resets the app; the secrets are then asked again.
 
 ## Stack
 
