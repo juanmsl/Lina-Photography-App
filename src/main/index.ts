@@ -142,14 +142,15 @@ const registerIpc = () => {
 };
 
 void app.whenReady().then(() => {
+  /*
+   * The packaged app gets its icon from electron-builder (build/icon.png); in development the Dock would show
+   * Electron's, so it is set by hand.
+   */
+  if (!app.isPackaged) app.dock?.setIcon(join(app.getAppPath(), 'build/icon.png'));
+
   registerIpc();
   createWindow();
-
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
-  });
 });
 
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit();
-});
+// Revelado has a single window: closing it quits the app, also on macOS (nothing stays in the Dock).
+app.on('window-all-closed', () => app.quit());
