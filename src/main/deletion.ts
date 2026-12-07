@@ -4,9 +4,9 @@ import { mutate, query } from './sanity';
 
 import type { DeleteResult, Progress } from '../shared/api';
 
-type Row = { _key: string; refs?: Array<string> | null };
+export type Row = { _key: string; refs?: Array<string> | null };
 
-type Referrer = {
+export type Referrer = {
   _id: string;
   _type: string;
   _rev: string;
@@ -17,16 +17,17 @@ type Referrer = {
   preview?: Array<Row> | null;
 };
 
-const REFERRERS = `*[references($id)]{
-  _id, _type, _rev, title,
+/** The fields of a project that can point to a photo. */
+export const PROJECT_REFS = `_id, _type, _rev, title,
   "cover": cover._ref,
   "blueToColor": blueToColor._ref,
   "gallery": gallery[]{ _key, "refs": photos[]._ref },
-  "preview": preview[]{ _key, "refs": photos[]._ref }
-}`;
+  "preview": preview[]{ _key, "refs": photos[]._ref }`;
+
+const REFERRERS = `*[references($id)]{ ${PROJECT_REFS} }`;
 
 /** Every photo a project shows (cover, gallery, preview, blue to color). */
-const photosOf = (p: Referrer) =>
+export const photosOf = (p: Referrer) =>
   new Set(
     [p.cover, p.blueToColor, ...[...(p.gallery ?? []), ...(p.preview ?? [])].flatMap(r => r.refs ?? [])].filter(
       (id): id is string => Boolean(id),
@@ -38,7 +39,7 @@ const photosOf = (p: Referrer) =>
  * preview rows (a row left empty goes away), out of the blue-to-color block,
  * and, when it is the cover, the new cover in its place.
  */
-const patchWithout = (project: Referrer, photoId: string, newCover: string | undefined) => {
+export const patchWithout = (project: Referrer, photoId: string, newCover: string | undefined) => {
   const unset: Array<string> = [];
 
   for (const field of ['gallery', 'preview'] as const) {

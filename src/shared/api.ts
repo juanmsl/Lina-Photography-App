@@ -226,6 +226,11 @@ export type ReveladoApi = {
    * and then its original and versions from Cloudinary.
    */
   deletePhoto: (photoId: string, newCovers: Record<string, string>) => Promise<DeleteResult>;
+  /** Moves a photo to the end of another project's gallery (from no project when `fromId` is null). */
+  movePhoto: (photoId: string, fromId: string | null, toId: string) => Promise<Library>;
+  setCover: (projectId: string, photoId: string) => Promise<Library>;
+  /** Saves a new order for a project's gallery (photo document IDs, same photos). */
+  reorderGallery: (projectId: string, photoIds: Array<string>) => Promise<Library>;
 
   getVersions: (photoId: string) => Promise<PhotoVersions>;
   regenerate: (photoId: string) => Promise<PhotoVersions>;
@@ -261,6 +266,9 @@ export const CHANNELS = {
   uploadInbox: 'inbox:upload',
   uploadFileFor: 'photo:upload-file',
   deletePhoto: 'photo:delete',
+  movePhoto: 'photo:move',
+  setCover: 'project:cover',
+  reorderGallery: 'project:reorder',
   getVersions: 'photo:versions',
   regenerate: 'photo:regenerate',
   regenerateAll: 'photos:regenerate-all',

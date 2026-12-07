@@ -14,6 +14,9 @@ the content of https://linanieto.com, whose repo is `lina-nieto` (github.com/jua
 - Remote: github.com/juanmsl/Lina-Photography-App. `main` has every screen (01–04), uploads, versions, watermark,
   publishing and packaging (#1), plus the fixes from the first real run (#2).
 - Delete a photo is built (`feat/delete-photo`; see Decisions → Deleting a photo); not yet tried with a real photo.
+- Moving photos between projects, choosing the cover and reordering a gallery are built (`feat/move-and-order`,
+  stacked on `feat/delete-photo`). Their Sanity mutations were checked with `dryRun` against the real dataset; not
+  yet saved for real.
 - First real run (2026-12-07, macOS, real accounts): settings, connection checks, library, editing, import, upload
   to a project, versions and the unsigned package work. Not yet tried from the app: regenerating versions,
   applying the watermark and publishing.

@@ -1,8 +1,9 @@
 import { Typography } from 'polpo/components';
 import { cn } from 'polpo/helpers';
 import { useMemo, useState } from 'react';
-import { LuChevronRight } from 'react-icons/lu';
+import { LuArrowUpDown, LuChevronRight } from 'react-icons/lu';
 
+import { GalleryOrder } from '../components/GalleryOrder';
 import { Inspector } from '../components/Inspector';
 import { PhotoCard } from '../components/PhotoCard';
 import { photosOf, type View } from '../status';
@@ -17,6 +18,7 @@ type Props = {
   onOpenVersions: (photo: Photo) => void;
   onUploadFile: (photo: Photo) => Promise<void>;
   onDelete: (photo: Photo) => void;
+  onLibrary: (library: Library) => void;
 };
 
 type Filter = 'all' | PhotoStatus;
@@ -34,9 +36,20 @@ const normalize = (text: string) =>
     .toLowerCase();
 
 /** "01 · Organizar" in the Figma file: the photos of the selected view and the inspector. */
-export const LibraryPage = ({ library, view, search, onSave, onOpenVersions, onUploadFile, onDelete }: Props) => {
+export const LibraryPage = ({
+  library,
+  view,
+  search,
+  onSave,
+  onOpenVersions,
+  onUploadFile,
+  onDelete,
+  onLibrary,
+}: Props) => {
   const [filter, setFilter] = useState<Filter>('all');
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  // The project whose gallery is being reordered (it ends when the view changes).
+  const [orderingId, setOrderingId] = useState<string | null>(null);
 
   const project = view.kind === 'project' ? (library.projects.find(p => p._id === view.id) ?? null) : null;
   const category =
@@ -105,8 +118,28 @@ export const LibraryPage = ({ library, view, search, onSave, onOpenVersions, onU
               {label} · {value === 'all' ? matching.length : count(value)}
             </button>
           ))}
+          {project && project.gallery.length > 0 && orderingId !== project._id && (
+            <button
+              type='button'
+              onClick={() => {
+                setSelectedKey(null);
+                setOrderingId(project._id);
+              }}
+              className='ml-auto flex items-center gap-1.5 t-label text-ash transition-colors hover:text-foreground'
+            >
+              Orden del proyecto <LuArrowUpDown className='size-3.5' />
+            </button>
+          )}
         </div>
-        {shown.length ? (
+        {project && orderingId === project._id ? (
+          <GalleryOrder
+            key={project._id}
+            project={project}
+            library={library}
+            onLibrary={onLibrary}
+            onClose={() => setOrderingId(null)}
+          />
+        ) : shown.length ? (
           <div className='grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-x-5 gap-y-6'>
             {shown.map(photo => (
               <PhotoCard
@@ -141,6 +174,7 @@ export const LibraryPage = ({ library, view, search, onSave, onOpenVersions, onU
         onOpenVersions={onOpenVersions}
         onUploadFile={onUploadFile}
         onDelete={onDelete}
+        onLibrary={onLibrary}
       />
     </div>
   );

@@ -78,6 +78,12 @@ The screens follow the Figma file:
   place, filter by status, and edit photo, project and category fields; they are saved straight to the published
   documents in Sanity. A photo without a file in Cloudinary gets "Subir archivo"; one with it, "Reemplazar
   archivo" and "Ver versiones".
+  - **Ubicación** (inspector): the photo's category and project. Choosing another project and "Mover a …" takes the
+    photo out of its project (gallery, preview, blue-to-color block) and adds it at the end of the new one's gallery,
+    in one Sanity transaction; a photo in no project is added the same way. A project's cover cannot move until
+    another photo is its cover: "Usar como portada de …" sets it.
+  - **Orden del proyecto** (project view): drag the gallery photos into a new order and "Guardar orden". The rows
+    keep their size (how many photos each has), so the page keeps its rhythm; only which photo goes where changes.
 - **02 · Versiones:** the seven named transformations of a photo: whether it uses each one, its size, weight and
   status in Cloudinary, a preview of each, "Regenerar versiones" (deletes the generated ones and creates them
   again) and "Copiar URLs firmadas".
@@ -105,6 +111,5 @@ The screens follow the Figma file:
 
 ## Next
 
-- Move photos between projects and reorder galleries.
 - Read camera data (ISO, exposure…) from the photo's EXIF on import.
 - Sign and notarize the app with an Apple Developer ID.

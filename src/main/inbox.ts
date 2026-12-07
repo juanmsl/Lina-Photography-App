@@ -4,6 +4,7 @@ import { basename, extname, join } from 'node:path';
 
 import { app, dialog, nativeImage, type BrowserWindow } from 'electron';
 
+import { appendToGallery } from './arrange';
 import { uploadPhoto } from './cloudinary';
 import { loadLibrary } from './library';
 import { mutate, query } from './sanity';
@@ -187,32 +188,7 @@ export const removeInboxItems = async (ids: Array<string>) => {
 
 /** Adds a photo at the end of a project's gallery: next to the last photo when its row has one, else in a new row. */
 const addToProject = async (projectId: string, photoId: string) => {
-  const project = await query<{ rows: Array<{ _key: string; count: number }> | null; cover: string | null } | null>(
-    '*[_id == $id][0]{ "rows": gallery[]{ _key, "count": count(photos) }, "cover": cover._ref }',
-    { id: projectId },
-  );
-
-  if (!project) throw new Error('El proyecto ya no existe en Sanity.');
-
-  const ref = { _key: randomUUID().slice(0, 12), _type: 'reference', _ref: photoId };
-  const last = project.rows?.at(-1);
-  const insert =
-    last && last.count < 2
-      ? { after: `gallery[_key=="${last._key}"].photos[-1]`, items: [ref] }
-      : {
-          after: 'gallery[-1]',
-          items: [{ _key: randomUUID().slice(0, 12), _type: 'photoRow', photos: [ref] }],
-        };
-
-  await mutate([
-    {
-      patch: {
-        id: projectId,
-        setIfMissing: { gallery: [], ...(project.cover ? {} : { cover: { _type: 'reference', _ref: photoId } }) },
-        insert,
-      },
-    },
-  ]);
+  await mutate([await appendToGallery(projectId, photoId)]);
 };
 
 /**
