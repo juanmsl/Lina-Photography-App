@@ -1,16 +1,36 @@
 import { join } from 'node:path';
 
-import { BrowserWindow, app, ipcMain, shell } from 'electron';
+import { BrowserWindow, app, clipboard, ipcMain, shell } from 'electron';
 
-import { CHANNELS, type EditTarget, type SettingsInput } from '../shared/api';
+import {
+  CHANNELS,
+  type EditTarget,
+  type InboxPatch,
+  type Progress,
+  type SettingsInput,
+  type WatermarkSettings,
+} from '../shared/api';
 
-import { checkCloudinary } from './cloudinary';
+import { applyWatermark, checkCloudinary } from './cloudinary';
+import {
+  importPaths,
+  importPhotos,
+  readInbox,
+  removeInboxItems,
+  updateInboxItem,
+  uploadFileFor,
+  uploadInbox,
+} from './inbox';
 import { edit, loadLibrary } from './library';
+import { getVersions, publish, regenerate, regenerateAll } from './publish';
 import { checkSanity } from './sanity';
 import { forgetCloudinary, saveSettings, settingsView } from './settings';
+import { watermarkTileSvg } from './watermark';
 
 /** Background of Cuarto oscuro, so the window never flashes white while it loads. */
 const INK = '#0a0a0b';
+
+let mainWindow: BrowserWindow | null = null;
 
 const createWindow = () => {
   const win = new BrowserWindow({
@@ -33,6 +53,9 @@ const createWindow = () => {
   });
 
   win.once('ready-to-show', () => win.show());
+  win.on('closed', () => {
+    if (mainWindow === win) mainWindow = null;
+  });
 
   // Links never open inside the app: https ones go to the browser, anything else is ignored.
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -44,7 +67,18 @@ const createWindow = () => {
 
   if (process.env.ELECTRON_RENDERER_URL) void win.loadURL(process.env.ELECTRON_RENDERER_URL);
   else void win.loadFile(join(import.meta.dirname, '../renderer/index.html'));
+
+  mainWindow = win;
 };
+
+const window = () => {
+  if (!mainWindow) throw new Error('No hay una ventana abierta.');
+
+  return mainWindow;
+};
+
+/** Progress of long tasks, pushed to the window (see `onProgress` in the preload). */
+const send = (progress: Progress) => mainWindow?.webContents.send(CHANNELS.onProgress, progress);
 
 const handle = <A extends Array<unknown>, R>(channel: string, fn: (...args: A) => Promise<R>) =>
   ipcMain.handle(channel, (_event, ...args) => fn(...(args as A)));
@@ -60,6 +94,31 @@ const registerIpc = () => {
   handle(CHANNELS.openExternal, async (url: string) => {
     if (url.startsWith('https://')) await shell.openExternal(url);
   });
+  handle(CHANNELS.copyText, async (text: string) => clipboard.writeText(text));
+
+  handle(CHANNELS.importPhotos, () => importPhotos(window()));
+  handle(CHANNELS.importFiles, async (paths: Array<string>) =>
+    importPaths(Array.isArray(paths) ? paths.filter(p => typeof p === 'string') : []),
+  );
+  handle(CHANNELS.getInbox, readInbox);
+  handle(CHANNELS.updateInboxItem, (id: string, patch: InboxPatch) => updateInboxItem(id, patch));
+  handle(CHANNELS.removeInboxItems, (ids: Array<string>) => removeInboxItems(ids));
+  handle(CHANNELS.uploadInbox, (ids: Array<string>, projectId: string | null) => uploadInbox(ids, projectId, send));
+  handle(CHANNELS.uploadFileFor, (photoId: string) => uploadFileFor(window(), photoId, send));
+
+  handle(CHANNELS.getVersions, (photoId: string) => getVersions(photoId));
+  handle(CHANNELS.regenerate, (photoId: string) => regenerate(photoId));
+  handle(CHANNELS.regenerateAll, () => regenerateAll(send));
+
+  handle(CHANNELS.watermarkTile, async (settings: WatermarkSettings) => watermarkTileSvg(settings));
+  handle(CHANNELS.applyWatermark, async (settings: WatermarkSettings) => {
+    await applyWatermark(settings, message => send({ task: 'watermark', stage: 'running', message }));
+    send({ task: 'watermark', stage: 'done', message: 'Marca de agua aplicada' });
+
+    return settingsView();
+  });
+
+  handle(CHANNELS.publish, () => publish(send));
 };
 
 void app.whenReady().then(() => {

@@ -17,9 +17,11 @@ const cleanError = (error: unknown) =>
 export const api = Object.fromEntries(
   Object.entries(window.revelado).map(([name, call]) => [
     name,
-    (...args: Array<unknown>) =>
-      (call as (...a: Array<unknown>) => Promise<unknown>)(...args).catch((error: unknown) => {
-        throw cleanError(error);
-      }),
+    name === 'onProgress'
+      ? call
+      : (...args: Array<unknown>) =>
+          (call as (...a: Array<unknown>) => Promise<unknown>)(...args).catch((error: unknown) => {
+            throw cleanError(error);
+          }),
   ]),
-) as ReveladoApi;
+) as unknown as ReveladoApi;

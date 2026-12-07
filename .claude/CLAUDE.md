@@ -38,6 +38,12 @@ Electron + electron-vite, React 19, TypeScript, Polpo UI, Tailwind v4. Node 24 a
   photo; a photo without it only gets `lina_page`, and no unwatermarked URL is ever signed for the others.
 - Security: contextIsolation and sandbox on, preload built as CommonJS, strict CSP (images only from
   res.cloudinary.com), external links open in the browser and only for https.
+- Publishing: the app signs every photo's URLs into Sanity (`urls`, same shape as the site's PhotoUrls) and calls the
+  Vercel Deploy Hook (a secret). The watermark tile code is a port of the site's watermark.mjs and must give the same
+  tile size for the same settings.
+- Uploads: web copy (JPEG, ≤ 3000 px, < 10 MB) made with Electron's nativeImage; never upload over a file name that
+  already exists in Sanity.
+- Packaging: every package is a devDependency and main/preload bundle their deps, so the app ships no node_modules.
 - Look: Cuarto oscuro (dark only). Sizes in the UI use the `t-*` utilities, not `text-<size>`, because Polpo's `cn`
   drops `text-<size>` next to a text color. Buttons use `color='primary'` (bone): Polpo's default gray is invisible
   on this background.

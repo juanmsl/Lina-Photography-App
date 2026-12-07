@@ -46,11 +46,14 @@ const failure = async (response: Response) => {
   }
 };
 
-export const query = async <T>(groq: string): Promise<T> => {
+export const query = async <T>(groq: string, params: Record<string, unknown> = {}): Promise<T> => {
   const { base, dataset, token } = await connection();
   const url = new URL(`${base}/query/${dataset}`);
 
   url.searchParams.set('query', groq);
+
+  for (const [name, value] of Object.entries(params)) url.searchParams.set(`$${name}`, JSON.stringify(value));
+
   url.searchParams.set('perspective', 'published');
 
   const response = await request(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} });

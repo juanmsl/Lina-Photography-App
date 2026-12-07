@@ -3,14 +3,18 @@ import { join } from 'node:path';
 
 import { app, safeStorage } from 'electron';
 
-import type { SettingsInput, SettingsView } from '../shared/api';
+import { DEFAULT_WATERMARK } from './watermark';
+
+import type { SettingsInput, SettingsView, WatermarkSettings } from '../shared/api';
 
 /**
  * App settings, kept in the user's data folder
  * (~/Library/Application Support/lina-revelado-app):
  *
- * - settings.json: what is not secret (Sanity project ID and dataset).
- * - secrets.json: CLOUDINARY_URL and the Sanity token, each encrypted with
+ * - settings.json: what is not secret (Sanity project ID and dataset, the
+ *   watermark settings last applied, the last publication).
+ * - secrets.json: CLOUDINARY_URL, the Sanity token and the Vercel Deploy Hook
+ *   (anyone with its URL can deploy the site), each encrypted with
  *   Electron's safeStorage. On macOS its key lives in the Keychain ("lina-revelado-app
  *   Safe Storage"), so the file is useless without this user's Keychain.
  *
@@ -18,10 +22,20 @@ import type { SettingsInput, SettingsView } from '../shared/api';
  * are saved.
  */
 
-type Plain = { sanityProjectId: string; sanityDataset: string };
-type Secrets = { cloudinaryUrl?: string; sanityToken?: string };
+type Plain = {
+  sanityProjectId: string;
+  sanityDataset: string;
+  watermark: WatermarkSettings;
+  lastPublishedAt: string | null;
+};
+type Secrets = { cloudinaryUrl?: string; sanityToken?: string; deployHookUrl?: string };
 
-const DEFAULTS: Plain = { sanityProjectId: '', sanityDataset: 'production' };
+const DEFAULTS: Plain = {
+  sanityProjectId: '',
+  sanityDataset: 'production',
+  watermark: DEFAULT_WATERMARK,
+  lastPublishedAt: null,
+};
 
 const dir = () => app.getPath('userData');
 const plainFile = () => join(dir(), 'settings.json');
@@ -41,6 +55,15 @@ const writeJson = async (file: string, data: unknown) => {
 };
 
 export const readPlain = () => readJson<Plain>(plainFile(), DEFAULTS);
+
+/** Saves part of the plain settings (watermark applied, last publication). */
+export const updatePlain = async (changes: Partial<Plain>) => {
+  const plain = { ...(await readPlain()), ...changes };
+
+  await writeJson(plainFile(), plain);
+
+  return plain;
+};
 
 /** Decrypted secrets, for the main process only. */
 export const readSecrets = async (): Promise<Secrets> => {
@@ -105,12 +128,14 @@ export const settingsView = async (): Promise<SettingsView> => {
       dataset: plain.sanityDataset,
       tokenSaved: Boolean(secrets.sanityToken),
     },
+    publishing: { deployHookSaved: Boolean(secrets.deployHookUrl), lastPublishedAt: plain.lastPublishedAt },
+    watermark: plain.watermark,
     encryptionAvailable: safeStorage.isEncryptionAvailable(),
   };
 };
 
 export const saveSettings = async (input: SettingsInput) => {
-  const wantsSecret = Boolean(input.cloudinaryUrl?.trim() || input.sanityToken?.trim());
+  const wantsSecret = Boolean(input.cloudinaryUrl?.trim() || input.sanityToken?.trim() || input.deployHookUrl?.trim());
 
   if (wantsSecret && !safeStorage.isEncryptionAvailable()) {
     throw new Error('Este computador no permite guardar secretos de forma segura (Llavero no disponible).');
@@ -127,6 +152,16 @@ export const saveSettings = async (input: SettingsInput) => {
   if (input.cloudinaryUrl?.trim()) secrets.cloudinaryUrl = parseCloudinaryUrl(input.cloudinaryUrl).value;
 
   if (input.sanityToken?.trim()) secrets.sanityToken = input.sanityToken.trim();
+
+  if (input.deployHookUrl?.trim()) {
+    const hook = input.deployHookUrl.trim();
+
+    if (!/^https:\/\/api\.vercel\.com\/v1\/integrations\/deploy\//.test(hook)) {
+      throw new Error('El Deploy Hook debe empezar por https://api.vercel.com/v1/integrations/deploy/.');
+    }
+
+    secrets.deployHookUrl = hook;
+  }
 
   await writeJson(plainFile(), plain);
   await writeSecrets(secrets);

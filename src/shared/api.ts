@@ -18,6 +18,13 @@ export type SettingsView = {
     /** Whether a Sanity token with Editor rights is saved in the Keychain. */
     tokenSaved: boolean;
   };
+  publishing: {
+    /** Whether the Vercel Deploy Hook URL is saved in the Keychain. */
+    deployHookSaved: boolean;
+    lastPublishedAt: string | null;
+  };
+  /** The watermark last applied to Cloudinary (or the site's defaults). */
+  watermark: WatermarkSettings;
   /** Whether secrets can be stored safely on this computer (macOS Keychain through Electron's safeStorage). */
   encryptionAvailable: boolean;
 };
@@ -28,7 +35,11 @@ export type SettingsInput = {
   sanityProjectId?: string;
   sanityDataset?: string;
   sanityToken?: string;
+  deployHookUrl?: string;
 };
+
+/** The LN watermark tile: mark width and gap in px of the delivered image, angle in degrees, opacity in %. */
+export type WatermarkSettings = { width: number; gap: number; angle: number; opacity: number };
 
 export type Check = { label: string; ok: boolean; detail: string };
 
@@ -107,6 +118,69 @@ export type EditTarget =
   | { type: 'project'; id: string; patch: ProjectPatch }
   | { type: 'category'; id: string; patch: CategoryPatch };
 
+/** Every size the site asks for, signed (the site's PhotoUrls in lina-nieto/build/photos-plugin.ts). */
+export type PhotoUrls = Record<'page' | 'tiny' | 'small' | 'thumb' | 'large' | 'full' | 'view', string>;
+
+/** A named version of a photo in Cloudinary. */
+export type VersionInfo = {
+  name: string;
+  use: string;
+  limit: string;
+  watermark: boolean;
+  /** Width × height it comes out at, from the original and the version's limit. */
+  size: string;
+  /** Weight of the generated file, or null when it does not exist (yet). */
+  bytes: number | null;
+  /** Whether this photo uses it (watermarked ladder and view, or only lina_page). */
+  needed: boolean;
+  generated: boolean;
+  url: string | null;
+};
+
+export type PhotoVersions = {
+  original: { publicId: string; size: string; bytes: number; uploadedAt: string; matchesSanity: boolean };
+  versions: Array<VersionInfo>;
+};
+
+/** A photo imported into the app and not uploaded yet ("03 · Sin organizar"). */
+export type InboxItem = {
+  id: string;
+  /** Name of the file the photo came from. */
+  sourceName: string;
+  /** Name it will have in Cloudinary (lina/photos/<file without extension>) and in Sanity. */
+  file: string;
+  key: string;
+  width: number;
+  height: number;
+  bytes: number;
+  /** Small JPEG as a data URL, for the grid. */
+  thumb: string;
+  title: string;
+  description: string;
+  region: string;
+  watermark: boolean;
+  /** Last upload error, if any. */
+  error?: string;
+};
+
+export type InboxPatch = Partial<Pick<InboxItem, 'title' | 'description' | 'region' | 'watermark'>> & {
+  /** New file name without extension; it is turned into kebab-case and made unique. */
+  name?: string;
+};
+
+export type ImportResult = { inbox: Array<InboxItem>; skipped: Array<string> };
+
+/** A step of a long task, sent from the main process while it runs. */
+export type Progress = {
+  task: 'upload' | 'watermark' | 'publish' | 'regenerate';
+  /** The inbox item or photo it refers to, when it is per photo. */
+  id?: string;
+  stage: 'running' | 'done' | 'error';
+  message: string;
+};
+
+export type PublishResult = { signed: number; withoutFile: number; deployed: boolean; publishedAt: string };
+
 /** The API the preload exposes as `window.revelado`. */
 export type ReveladoApi = {
   getSettings: () => Promise<SettingsView>;
@@ -119,6 +193,34 @@ export type ReveladoApi = {
   edit: (target: EditTarget) => Promise<Library>;
   /** Opens an https link in the default browser (Cloudinary and Sanity consoles). */
   openExternal: (url: string) => Promise<void>;
+  copyText: (text: string) => Promise<void>;
+
+  /** Opens the file picker and prepares web copies of the chosen photos. */
+  importPhotos: () => Promise<ImportResult>;
+  /** Imports files dropped on the window (the preload turns them into paths). */
+  importFiles: (files: Array<File>) => Promise<ImportResult>;
+  getInbox: () => Promise<Array<InboxItem>>;
+  updateInboxItem: (id: string, patch: InboxPatch) => Promise<Array<InboxItem>>;
+  removeInboxItems: (ids: Array<string>) => Promise<Array<InboxItem>>;
+  /** Uploads inbox photos to Cloudinary, creates them in Sanity and adds them to a project (or none). */
+  uploadInbox: (ids: Array<string>, projectId: string | null) => Promise<{ inbox: Array<InboxItem>; library: Library }>;
+  /** Uploads a file for a photo that already exists in Sanity (first upload or replacement). */
+  uploadFileFor: (photoId: string) => Promise<Library | null>;
+
+  getVersions: (photoId: string) => Promise<PhotoVersions>;
+  regenerate: (photoId: string) => Promise<PhotoVersions>;
+  /** Regenerates the versions of every uploaded photo (after changing the watermark). */
+  regenerateAll: () => Promise<Library>;
+
+  /** SVG of the watermark tile for some settings, for the preview. */
+  watermarkTile: (settings: WatermarkSettings) => Promise<string>;
+  applyWatermark: (settings: WatermarkSettings) => Promise<SettingsView>;
+
+  /** Signs every photo's URLs into Sanity and triggers the Vercel Deploy Hook. */
+  publish: () => Promise<PublishResult>;
+
+  /** Subscribes to progress messages; returns the unsubscribe function. */
+  onProgress: (listener: (progress: Progress) => void) => () => void;
 };
 
 export const CHANNELS = {
@@ -130,4 +232,19 @@ export const CHANNELS = {
   loadLibrary: 'library:load',
   edit: 'library:edit',
   openExternal: 'shell:open-external',
+  copyText: 'clipboard:copy',
+  importPhotos: 'inbox:import',
+  importFiles: 'inbox:import-paths',
+  getInbox: 'inbox:get',
+  updateInboxItem: 'inbox:update',
+  removeInboxItems: 'inbox:remove',
+  uploadInbox: 'inbox:upload',
+  uploadFileFor: 'photo:upload-file',
+  getVersions: 'photo:versions',
+  regenerate: 'photo:regenerate',
+  regenerateAll: 'photos:regenerate-all',
+  watermarkTile: 'watermark:tile',
+  applyWatermark: 'watermark:apply',
+  publish: 'site:publish',
+  onProgress: 'progress',
 } as const satisfies Record<keyof ReveladoApi, string>;

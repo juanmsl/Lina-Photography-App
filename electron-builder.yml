@@ -1,0 +1,23 @@
+# Packaging for macOS: `pnpm dist` builds out/ and writes Revelado-<version>-<arch>.dmg and .zip to dist/.
+# Not signed or notarized: the first time, open it with right click → Abrir (System Settings → Privacy & Security).
+appId: com.linanieto.revelado
+productName: Revelado
+copyright: Lina María Nieto Gómez
+directories:
+  output: dist
+  buildResources: build
+files:
+  - out/**
+  - package.json
+  - "!**/*.map"
+mac:
+  category: public.app-category.photography
+  icon: build/icon.png
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+    - target: zip
+      arch: [arm64, x64]
+  identity: null
+dmg:
+  title: Revelado

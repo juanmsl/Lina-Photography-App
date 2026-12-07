@@ -1,0 +1,125 @@
+import { configure, photoPublicId, regeneratePhoto, siteUrls, uploadedPhotoIds, photoVersions } from './cloudinary';
+import { loadLibrary } from './library';
+import { mutate, query } from './sanity';
+import { readSecrets, updatePlain } from './settings';
+
+import type { PhotoVersions, Progress, PublishResult } from '../shared/api';
+
+type PhotoDoc = { _id: string; file: string; width: number; height: number; watermark: boolean | null };
+
+const photoDoc = async (photoId: string) => {
+  const photo = await query<PhotoDoc | null>('*[_id == $id][0]{ _id, file, width, height, watermark }', {
+    id: photoId,
+  });
+
+  if (!photo) throw new Error('La foto ya no existe en Sanity.');
+
+  return photo;
+};
+
+export const getVersions = async (photoId: string): Promise<PhotoVersions> => {
+  const photo = await photoDoc(photoId);
+
+  return photoVersions(photo.file, photo.watermark ?? true, photo.width, photo.height);
+};
+
+export const regenerate = async (photoId: string) => {
+  const photo = await photoDoc(photoId);
+
+  await regeneratePhoto(photo.file, photo.watermark ?? true);
+
+  return getVersions(photoId);
+};
+
+/** Regenerates the versions of every photo in Cloudinary, one by one (after a watermark change). */
+export const regenerateAll = async (send: (p: Progress) => void) => {
+  if (!(await configure())) throw new Error('Falta la CLOUDINARY_URL (Configuración).');
+
+  const uploaded = await uploadedPhotoIds();
+  const photos = (await query<Array<PhotoDoc>>('*[_type == "photo"]{ _id, file, width, height, watermark }')).filter(
+    p => uploaded.has(photoPublicId(p.file)),
+  );
+
+  for (const [i, photo] of photos.entries()) {
+    send({
+      task: 'regenerate',
+      id: photo._id,
+      stage: 'running',
+      message: `${i + 1} de ${photos.length}: ${photo.file}`,
+    });
+
+    try {
+      await regeneratePhoto(photo.file, photo.watermark ?? true);
+    } catch (error) {
+      send({
+        task: 'regenerate',
+        id: photo._id,
+        stage: 'error',
+        message: `${photo.file}: ${(error as Error).message}`,
+      });
+    }
+  }
+
+  send({ task: 'regenerate', stage: 'done', message: `${photos.length} fotos regeneradas` });
+
+  return loadLibrary();
+};
+
+/**
+ * Publishing, so the site no longer needs CLOUDINARY_URL to build:
+ *
+ * 1. Signs every size of every photo in Cloudinary, the same URLs the site's
+ *    build plugin would sign, and saves them in the photo's `urls` field in
+ *    Sanity (photos without a file in Cloudinary lose theirs).
+ * 2. Calls the Vercel Deploy Hook, so the site rebuilds with the content as it
+ *    is now. Its build reads the URLs from the content (lina-nieto, pnpm content).
+ */
+export const publish = async (send: (p: Progress) => void): Promise<PublishResult> => {
+  const step = (message: string) => send({ task: 'publish', stage: 'running', message });
+
+  if (!(await configure())) throw new Error('Falta la CLOUDINARY_URL (Configuración).');
+
+  step('Revisando las fotos en Cloudinary');
+
+  const uploaded = await uploadedPhotoIds();
+  const photos = await query<Array<PhotoDoc>>('*[_type == "photo"]{ _id, file, width, height, watermark }');
+  const withFile = photos.filter(p => uploaded.has(photoPublicId(p.file)));
+  const withoutFile = photos.filter(p => !uploaded.has(photoPublicId(p.file)));
+
+  step(`Firmando ${withFile.length} fotos`);
+
+  const mutations = [
+    ...withFile.map(p => ({ patch: { id: p._id, set: { urls: siteUrls(p.file, p.watermark ?? true) } } })),
+    ...withoutFile.map(p => ({ patch: { id: p._id, unset: ['urls'] } })),
+  ];
+
+  for (let i = 0; i < mutations.length; i += 100) await mutate(mutations.slice(i, i + 100));
+
+  const { deployHookUrl } = await readSecrets();
+  let deployed = false;
+
+  if (deployHookUrl) {
+    step('Pidiendo a Vercel un despliegue nuevo');
+
+    const response = await fetch(deployHookUrl, { method: 'POST' }).catch(() => null);
+
+    if (!response?.ok) {
+      throw new Error(
+        `Las direcciones quedaron firmadas en Sanity, pero Vercel no aceptó el Deploy Hook${response ? ` (${response.status})` : ''}.`,
+      );
+    }
+
+    deployed = true;
+  }
+
+  const publishedAt = new Date().toISOString();
+
+  await updatePlain({ lastPublishedAt: publishedAt });
+  send({
+    task: 'publish',
+    stage: 'done',
+    message: deployed ? 'Publicado: Vercel está construyendo el sitio' : 'Direcciones firmadas en Sanity',
+  });
+
+  return { signed: withFile.length, withoutFile: withoutFile.length, deployed, publishedAt };
+};

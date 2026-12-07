@@ -5,9 +5,13 @@ export const STATUS_LABEL: Record<PhotoStatus, string> = {
   missing: 'Sin subir',
 };
 
-/** What the library is showing: every photo, the ones in no project, a category or a project. */
+/** What the library is showing: the inbox, every photo, the ones in no project, a category or a project. */
 export type View =
-  { kind: 'all' } | { kind: 'unassigned' } | { kind: 'category'; id: string } | { kind: 'project'; id: string };
+  | { kind: 'inbox' }
+  | { kind: 'all' }
+  | { kind: 'unassigned' }
+  | { kind: 'category'; id: string }
+  | { kind: 'project'; id: string };
 
 /** Keys of the photos that appear in at least one project. */
 export const assignedKeys = (library: Library) => new Set(library.projects.flatMap(p => p.photoKeys));
@@ -19,6 +23,8 @@ export const photosOf = (library: Library, view: View): Array<Photo> => {
     [...new Set(keys)].map(k => byKey.get(k)).filter((p): p is Photo => Boolean(p));
 
   switch (view.kind) {
+    case 'inbox':
+      return [];
     case 'all':
       return library.photos;
     case 'unassigned': {

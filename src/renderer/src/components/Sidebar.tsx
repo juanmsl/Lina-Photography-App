@@ -1,13 +1,13 @@
 import { Typography } from 'polpo/components';
 import { cn } from 'polpo/helpers';
-import { LuChevronDown, LuImages, LuInbox } from 'react-icons/lu';
+import { LuChevronDown, LuFolderOpen, LuImages, LuInbox } from 'react-icons/lu';
 
 import { assignedKeys, type View } from '../status';
 
 import type { Library } from '../../../shared/api';
 import type { IconType } from 'react-icons';
 
-type Props = { library: Library | null; view: View; setView: (view: View) => void };
+type Props = { library: Library | null; inboxCount: number; view: View; setView: (view: View) => void };
 
 const isActive = (a: View, b: View) => a.kind === b.kind && ('id' in a ? 'id' in b && a.id === b.id : true);
 
@@ -59,7 +59,7 @@ const Row = ({
 );
 
 /** Library sections and the category → project tree, with the number of photos of each. */
-export const Sidebar = ({ library, view, setView }: Props) => {
+export const Sidebar = ({ library, inboxCount, view, setView }: Props) => {
   const projects = library?.projects ?? [];
   const unassigned = library ? library.photos.length - assignedKeys(library).size : 0;
   const categoryCount = (id: string) =>
@@ -73,6 +73,15 @@ export const Sidebar = ({ library, view, setView }: Props) => {
       <span className='eyebrow px-2.5 pt-1 pb-1.5'>Biblioteca</span>
       <Row
         level='library'
+        icon={LuInbox}
+        label='Sin organizar'
+        count={inboxCount}
+        badge
+        active={isActive(view, { kind: 'inbox' })}
+        onClick={() => setView({ kind: 'inbox' })}
+      />
+      <Row
+        level='library'
         icon={LuImages}
         label='Todas las fotos'
         count={library?.photos.length ?? 0}
@@ -81,10 +90,9 @@ export const Sidebar = ({ library, view, setView }: Props) => {
       />
       <Row
         level='library'
-        icon={LuInbox}
+        icon={LuFolderOpen}
         label='Sin proyecto'
         count={unassigned}
-        badge
         active={isActive(view, { kind: 'unassigned' })}
         onClick={() => setView({ kind: 'unassigned' })}
       />
