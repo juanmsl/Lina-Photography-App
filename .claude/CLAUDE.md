@@ -1,0 +1,43 @@
+# Revelado · lina-revelado-app
+
+Desktop app (Electron, macOS) to manage the photos of Lina Nieto's portfolio. Juan designs and develops it. It edits
+the content of https://linanieto.com, whose repo is `lina-nieto` (github.com/juanmsl/lina-photography-portfolio).
+
+- Figma: file `vgZil4fQiwJg4EKcjhsOje`, page "Pantallas" (01 Organizar, 02 Versiones, 03 Sin organizar,
+  04 Configuración) and "Recursos" (components and color variables).
+- Read `README.md` first: commands, structure, settings, what exists and what is next.
+- `.claude/skills/polpo` is not vendored here: use the Polpo UI library (ui.juanmsl.com) for all UI, never another kit.
+
+## Stack
+
+Electron + electron-vite, React 19, TypeScript, Polpo UI, Tailwind v4. Node 24 and pnpm 11.10.0 enforced by
+`engines`. ESLint with `polpo-eslint-config`.
+
+## Language
+
+- Code, file names, comments, docs and commits: English.
+- Everything the user sees in the app: Spanish (Colombia).
+
+## Workflow
+
+- Every change goes on a new branch from an up-to-date `main`. Commit as Juan:
+  `git -c user.name="Juan" -c user.email="juanmsl.pk@gmail.com" commit`.
+- Juan pushes and opens the PR himself. End each piece of work with the commands.
+- Before handing work over: `pnpm lint`, `pnpm exec tsc -b`, `pnpm build`, and screenshots when the UI changes.
+- Never print or commit secrets.
+
+## Decisions
+
+- Cloudinary is authenticated only with CLOUDINARY_URL. Secrets (it and the Sanity token) are encrypted with
+  `safeStorage` (key in the macOS Keychain) and never cross into the window.
+- Content lives in Sanity; the app is its only editor (there is no Sanity Studio). It writes straight to published
+  documents. Document IDs and fields match `lina-nieto/scripts/sanity/content.mjs`: category-<id>, photo-<key>,
+  project-<slug>.
+- Names shared with the site: originals in `lina/photos/<name>` (authenticated), watermark `lina/watermark`,
+  named transformations `lina_page` (no watermark) and `lina_tiny`…`lina_view` (watermarked). Watermark is per
+  photo; a photo without it only gets `lina_page`, and no unwatermarked URL is ever signed for the others.
+- Security: contextIsolation and sandbox on, preload built as CommonJS, strict CSP (images only from
+  res.cloudinary.com), external links open in the browser and only for https.
+- Look: Cuarto oscuro (dark only). Sizes in the UI use the `t-*` utilities, not `text-<size>`, because Polpo's `cn`
+  drops `text-<size>` next to a text color. Buttons use `color='primary'` (bone): Polpo's default gray is invisible
+  on this background.

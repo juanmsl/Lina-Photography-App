@@ -1,0 +1,129 @@
+import { readPlain, readSecrets } from './settings';
+
+import type { CheckResult } from '../shared/api';
+
+/**
+ * Sanity through its HTTP API (no SDK): GROQ queries and mutations on the
+ * dataset the site reads (lina-nieto, scripts/sanity/content.mjs). The app
+ * writes straight to the published documents: there is no Studio and no
+ * drafts, and the site picks the change up on its next build.
+ */
+const API_VERSION = '2025-02-19';
+
+type Mutation = Record<string, unknown>;
+
+const connection = async () => {
+  const [{ sanityProjectId, sanityDataset }, { sanityToken }] = await Promise.all([readPlain(), readSecrets()]);
+
+  if (!sanityProjectId) throw new Error('Falta el ID del proyecto de Sanity (Configuración).');
+
+  return {
+    base: `https://${sanityProjectId}.api.sanity.io/v${API_VERSION}/data`,
+    dataset: sanityDataset || 'production',
+    token: sanityToken,
+    projectId: sanityProjectId,
+  };
+};
+
+/** fetch with a readable error when there is no connection at all. */
+const request = async (url: URL, init?: RequestInit) => {
+  try {
+    return await fetch(url, init);
+  } catch {
+    throw new Error('No hay conexión con Sanity. Revisa el internet y vuelve a intentar.');
+  }
+};
+
+const failure = async (response: Response) => {
+  const body = await response.text();
+
+  try {
+    const { error } = JSON.parse(body);
+
+    return new Error(`Sanity (${response.status}): ${error?.description ?? error?.message ?? body.slice(0, 200)}`);
+  } catch {
+    return new Error(`Sanity (${response.status}): ${body.slice(0, 200)}`);
+  }
+};
+
+export const query = async <T>(groq: string): Promise<T> => {
+  const { base, dataset, token } = await connection();
+  const url = new URL(`${base}/query/${dataset}`);
+
+  url.searchParams.set('query', groq);
+  url.searchParams.set('perspective', 'published');
+
+  const response = await request(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+
+  if (!response.ok) throw await failure(response);
+
+  return (await response.json()).result as T;
+};
+
+export const mutate = async (mutations: Array<Mutation>, { dryRun = false } = {}) => {
+  const { base, dataset, token } = await connection();
+
+  if (!token) throw new Error('Falta el token de Sanity para guardar cambios (Configuración).');
+
+  const url = new URL(`${base}/mutate/${dataset}`);
+
+  url.searchParams.set('returnIds', 'true');
+
+  if (dryRun) url.searchParams.set('dryRun', 'true');
+
+  const response = await request(url, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mutations }),
+  });
+
+  if (!response.ok) throw await failure(response);
+
+  return response.json();
+};
+
+/** Sets the given fields; empty strings and undefined remove the field instead. */
+export const patch = (id: string, fields: Record<string, unknown>) => {
+  const set: Record<string, unknown> = {};
+  const unset: Array<string> = [];
+
+  for (const [name, value] of Object.entries(fields)) {
+    if (value === undefined || value === '') unset.push(name);
+    else set[name] = value;
+  }
+
+  return mutate([{ patch: { id, ...(Object.keys(set).length ? { set } : {}), ...(unset.length ? { unset } : {}) } }]);
+};
+
+/** The checks shown in Configuración → Contenido del sitio. */
+export const checkSanity = async (): Promise<CheckResult> => {
+  const checks: CheckResult['checks'] = [];
+
+  try {
+    const { projectId, dataset } = await connection();
+    const counts = await query<{ categories: number; projects: number; photos: number }>(
+      '{ "categories": count(*[_type == "category"]), "projects": count(*[_type == "project"]), "photos": count(*[_type == "photo"]) }',
+    );
+
+    checks.push({ label: 'Lectura', ok: true, detail: `${projectId} / ${dataset}` });
+    checks.push({
+      label: 'Contenido',
+      ok: counts.photos > 0,
+      detail: `${counts.categories} categorías · ${counts.projects} proyectos · ${counts.photos} fotos`,
+    });
+  } catch (error) {
+    checks.push({ label: 'Lectura', ok: false, detail: (error as Error).message });
+
+    return { ok: false, checks };
+  }
+
+  try {
+    // A dry run writes nothing: it only proves the token can write to the dataset.
+    await mutate([{ createOrReplace: { _id: 'revelado-check', _type: 'reveladoCheck' } }], { dryRun: true });
+    checks.push({ label: 'Escritura', ok: true, detail: 'el token puede guardar cambios' });
+  } catch (error) {
+    checks.push({ label: 'Escritura', ok: false, detail: (error as Error).message });
+  }
+
+  return { ok: checks.every(c => c.ok), checks };
+};

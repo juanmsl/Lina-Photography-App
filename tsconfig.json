@@ -1,0 +1,14 @@
+{
+  "extends": "polpo-typescript-config/vite",
+  "include": ["electron.vite.config.ts", "src/**/*.ts", "src/**/*.tsx", "eslint.config.js"],
+  "exclude": ["node_modules", "out"],
+  "compilerOptions": {
+    "rootDir": ".",
+    "noEmit": true,
+    "types": ["node", "vite/client"],
+    "paths": {
+      "@/*": ["./src/renderer/src/*"]
+    },
+    "allowImportingTsExtensions": true
+  }
+}
