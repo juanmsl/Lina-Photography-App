@@ -1,6 +1,6 @@
 import { Button, Input, Typography } from 'polpo/components';
 import { cn } from 'polpo/helpers';
-import { LuRefreshCw, LuSearch, LuSettings } from 'react-icons/lu';
+import { LuGlobe, LuPlus, LuRefreshCw, LuSearch, LuSettings } from 'react-icons/lu';
 
 import type { SettingsView } from '../../../shared/api';
 
@@ -12,6 +12,9 @@ type Props = {
   isRefreshing: boolean;
   settingsOpen: boolean;
   onToggleSettings: () => void;
+  onImport: () => void;
+  onPublish: () => void;
+  isPublishing: boolean;
 };
 
 /**
@@ -27,6 +30,9 @@ export const TitleBar = ({
   isRefreshing,
   settingsOpen,
   onToggleSettings,
+  onImport,
+  onPublish,
+  isPublishing,
 }: Props) => {
   const connected = Boolean(settings?.cloudinary.saved && settings.sanity.projectId);
 
@@ -58,6 +64,19 @@ export const TitleBar = ({
         {settings?.cloudinary.hint?.split(' · ')[0] ?? 'sin conectar'}
       </div>
       <div className='app-no-drag flex items-center gap-2'>
+        <Button color='primary' variant='outlined' size='small' onClick={onImport} disabled={settingsOpen}>
+          <LuPlus /> Importar fotos
+        </Button>
+        <Button
+          color='accent'
+          size='small'
+          onClick={onPublish}
+          isLoading={isPublishing}
+          disabled={!connected}
+          title='Firma las direcciones de las fotos en Sanity y pide a Vercel que publique el sitio'
+        >
+          <LuGlobe /> Publicar
+        </Button>
         <Button
           color='primary'
           variant='outlined'

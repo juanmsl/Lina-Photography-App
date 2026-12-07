@@ -22,7 +22,11 @@ pnpm dev       # the app with hot reload
 pnpm build     # type check + build to out/
 pnpm start     # run the built app
 pnpm lint      # ESLint (polpo-eslint-config)
+pnpm dist      # build + package for macOS: dist/Revelado-<version>-<arch>.dmg and .zip
 ```
+
+The package is not signed or notarized: the first time, open it with right click → Abrir (or System Settings →
+Privacy & Security → Abrir igualmente). The icon is `build/icon.png` (made from `build/icon.svg`).
 
 ## Stack
 
@@ -37,11 +41,14 @@ src/
     cloudinary.ts names shared with the site (lina/photos, lina/watermark, lina_*), checks, signed URLs
     sanity.ts     GROQ queries and mutations over HTTP, checks
     library.ts    categories, projects and photos + Cloudinary status and thumbnails; edits
+    inbox.ts      imported photos: web copies, upload, creation in Sanity, place in a project
+    publish.ts    versions of a photo, regeneration, publishing (signed URLs + Deploy Hook)
+    watermark.ts  the LN watermark tile (port of lina-nieto/scripts/cloudinary/watermark.mjs)
   preload/    window.revelado: the only bridge (contextIsolation and sandbox on)
   shared/     api.ts: types and IPC channels shared by both sides
   renderer/   the interface (index.html with a strict CSP)
-    src/pages      LibraryPage ("01 · Organizar") and SettingsPage ("04 · Configuración")
-    src/components TitleBar, Sidebar, PhotoCard, StatusBadge, Inspector
+    src/pages      LibraryPage (01), VersionsPage (02), InboxPage (03), SettingsPage (04)
+    src/components TitleBar, Sidebar, PhotoCard, StatusBadge, Inspector, ProgressPanel, WatermarkCard
 ```
 
 ## Settings and secrets
@@ -53,28 +60,45 @@ Configuración asks for:
 - **Sanity**: project ID and dataset (the same `SANITY_PROJECT_ID` as the site) and a token with *Editor* rights
   (sanity.io/manage → API → Tokens). Without the token the app can only read.
 
+- **Deploy Hook** of Vercel (lina-photography-portfolio → Settings → Git → Deploy Hooks, branch `main`), for
+  "Publicar". Anyone with its URL can deploy the site, so it is a secret too.
+
 Secrets are encrypted with Electron's `safeStorage`, whose key macOS keeps in the Keychain ("lina-revelado-app Safe
 Storage"), and saved in `~/Library/Application Support/lina-revelado-app/secrets.json`; the rest goes to
 `settings.json` next to it. Secrets never reach the window: it only learns whether they are saved, plus the cloud
 name and the last digits of the API key.
 
-## What it does today
+## What it does
 
-- **Library:** every photo, the ones in no project, and the category → project tree, with the number of photos of
-  each. A project shows its photos in the order of its page (cover, gallery, preview).
-- **Status:** a photo is "En Cloudinary" when its original exists in `lina/photos`; thumbnails are signed URLs of
-  the same named transformations the site uses (`lina_small`/`lina_thumb`, or `lina_page` for photos without
-  watermark). Search by title, file or place, and filter by status.
-- **Editing in Sanity:** photo (title, description/alt text, place, altitude, watermark, provisional), project
-  (title, subtitle, category, summary) and category (label, title, second voice, intro). Changes go straight to
-  the published documents; the site shows them on its next build.
-- **Checks:** "Probar conexión" for Cloudinary (Admin API, named transformations, watermark, uploaded photos, plan
-  usage) and Sanity (read, content counts, and a dry-run write to prove the token).
+The screens follow the Figma file:
+
+- **01 · Organizar (library):** every photo, the ones in no project, and the category → project tree. A project
+  shows its photos in the order of its page. Each photo says whether it is in Cloudinary and shows a signed
+  thumbnail (`lina_small`/`lina_thumb`, or `lina_page` for photos without watermark). Search by title, file or
+  place, filter by status, and edit photo, project and category fields; they are saved straight to the published
+  documents in Sanity. A photo without a file in Cloudinary gets "Subir archivo"; one with it, "Reemplazar
+  archivo" and "Ver versiones".
+- **02 · Versiones:** the seven named transformations of a photo: whether it uses each one, its size, weight and
+  status in Cloudinary, a preview of each, "Regenerar versiones" (deletes the generated ones and creates them
+  again) and "Copiar URLs firmadas".
+- **03 · Sin organizar:** "Importar fotos" (or drop files on the window) makes a web copy of each photo, like the
+  site asks for: JPEG, at most 3000 px on the long side and under 10 MB (Cloudinary's limit on the free plan),
+  kept in the app's data folder (`imports/`, listed in `inbox.json`). Give each one a file name (kebab-case,
+  unique), title, description and place, choose a project and "Asignar y subir": the photo goes to Cloudinary as
+  `lina/photos/<name>` with its versions generated right away, is created in Sanity as `photo-<key>` and is added
+  at the end of the project's gallery (two per row; it becomes the cover if the project has none). A photo whose
+  name already exists in Sanity is never uploaded over it. Progress shows in a panel at the bottom.
+- **04 · Configuración:** the accounts and checks, the watermark and publishing.
+  - **Marca de agua:** width, gap, angle and opacity of the LN tile, with a preview at 50 %. "Aplicar y regenerar"
+    uploads the new `lina/watermark`, updates the named transformations and regenerates every photo's versions.
+    The values applied are kept in `settings.json` (the defaults are the site's: 30 px, 300 px, −30°, 10 %).
+  - **Publicar** (also in the title bar): signs every size of every photo in Cloudinary, the same URLs the site's
+    build would sign, saves them in each photo's `urls` field in Sanity, and calls the Deploy Hook. The site's
+    build uses those URLs (lina-nieto, build/photos-plugin.ts), so it no longer needs `CLOUDINARY_URL` once
+    everything is published from here.
 
 ## Next
 
-1. Import photos, assign them to a project and upload them to Cloudinary with their versions ("03 · Sin organizar").
-2. Versions of a photo ("02 · Versiones").
-3. Watermark settings and publishing: sign the URLs in the app, store them with the content and call the Vercel
-   Deploy Hook ("04 · Configuración → Publicación").
-4. Package the app (.app/.dmg).
+- Move photos between projects and reorder galleries.
+- Read camera data (ISO, exposure…) from the photo's EXIF on import.
+- Sign and notarize the app with an Apple Developer ID.

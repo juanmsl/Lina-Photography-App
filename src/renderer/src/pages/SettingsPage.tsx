@@ -1,14 +1,30 @@
 import { Badge, Button, Input, InputPassword, Typography } from 'polpo/components';
 import { useState, type ReactNode } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
-import { LuCircleAlert, LuCheck, LuDatabase, LuExternalLink, LuKey, LuLock, LuRefreshCw } from 'react-icons/lu';
+import {
+  LuCircleAlert,
+  LuCheck,
+  LuDatabase,
+  LuExternalLink,
+  LuGlobe,
+  LuKey,
+  LuLock,
+  LuRefreshCw,
+} from 'react-icons/lu';
 
 import { api } from '../api';
+import { WatermarkCard } from '../components/WatermarkCard';
 
-import type { CheckResult, SettingsInput, SettingsView } from '../../../shared/api';
+import type { CheckResult, Library, SettingsInput, SettingsView } from '../../../shared/api';
 import type { IconType } from 'react-icons';
 
-type Props = { settings: SettingsView; onSaved: (settings: SettingsView) => void };
+type Props = {
+  settings: SettingsView;
+  onSaved: (settings: SettingsView) => void;
+  onLibrary: (library: Library) => void;
+  onPublish: () => void;
+  isPublishing: boolean;
+};
 
 const Card = ({
   icon: Icon,
@@ -89,13 +105,14 @@ const Connected = ({ ok, children }: { ok: boolean; children: ReactNode }) => (
  * process, which encrypts them with the Keychain; the form never shows them
  * back, only whether they are saved.
  */
-export const SettingsPage = ({ settings, onSaved }: Props) => {
+export const SettingsPage = ({ settings, onSaved, onLibrary, onPublish, isPublishing }: Props) => {
   const methods = useForm<Required<SettingsInput>>({
     defaultValues: {
       cloudinaryUrl: '',
       sanityProjectId: settings.sanity.projectId,
       sanityDataset: settings.sanity.dataset,
       sanityToken: '',
+      deployHookUrl: '',
     },
   });
   const [error, setError] = useState<string | null>(null);
@@ -110,7 +127,7 @@ export const SettingsPage = ({ settings, onSaved }: Props) => {
       const saved = await api.saveSettings(values);
 
       onSaved(saved);
-      methods.reset({ ...values, cloudinaryUrl: '', sanityToken: '' });
+      methods.reset({ ...values, cloudinaryUrl: '', sanityToken: '', deployHookUrl: '' });
 
       if (values.cloudinaryUrl) void cloudinary.check();
 
@@ -142,7 +159,7 @@ export const SettingsPage = ({ settings, onSaved }: Props) => {
           <Card
             icon={LuKey}
             title='Cuenta de Cloudinary'
-            subtitle='Revelado usa la Admin API para leer las fotos, firmar sus versiones y, más adelante, subirlas.'
+            subtitle='Revelado usa la Admin API para subir las fotos, generar y firmar sus versiones.'
             status={
               <Connected ok={settings.cloudinary.saved}>
                 {settings.cloudinary.saved ? 'Guardada' : 'Sin configurar'}
@@ -246,6 +263,55 @@ export const SettingsPage = ({ settings, onSaved }: Props) => {
               <Checks result={sanity.result} />
             </div>
           </Card>
+          <Card
+            icon={LuGlobe}
+            title='Publicación'
+            subtitle='Lo que pasa al tocar “Publicar”: la app firma las direcciones de las fotos en Sanity y Vercel vuelve a construir el sitio.'
+            status={
+              <Connected ok={settings.publishing.deployHookSaved}>
+                {settings.publishing.deployHookSaved ? 'Deploy Hook guardado' : 'Sin Deploy Hook'}
+              </Connected>
+            }
+          >
+            <div className='grid grid-cols-[1fr_24rem] gap-6'>
+              <div className='flex flex-col gap-3'>
+                <InputPassword.Controller
+                  name='deployHookUrl'
+                  label='Deploy Hook de Vercel (rama main)'
+                  placeholder={
+                    settings.publishing.deployHookSaved
+                      ? 'Guardado. Pega otro para reemplazarlo.'
+                      : 'https://api.vercel.com/v1/integrations/deploy/…'
+                  }
+                />
+                <Typography variant='small' noPadding className='text-smoke'>
+                  Créalo en Vercel → lina-photography-portfolio → Settings → Git → Deploy Hooks. Quien tenga esa URL
+                  puede publicar el sitio, por eso se guarda cifrada. Sin él, “Publicar” solo firma las direcciones.
+                </Typography>
+              </div>
+              <div className='flex flex-col gap-3 rounded-lg border border-border bg-background p-4'>
+                <span className='eyebrow'>Última publicación</span>
+                <Typography variant='label' noPadding className='font-code'>
+                  {settings.publishing.lastPublishedAt
+                    ? new Date(settings.publishing.lastPublishedAt).toLocaleString('es-CO', {
+                        dateStyle: 'medium',
+                        timeStyle: 'short',
+                      })
+                    : 'Nunca'}
+                </Typography>
+                <Button
+                  type='button'
+                  color='accent'
+                  size='small'
+                  onClick={onPublish}
+                  isLoading={isPublishing}
+                  disabled={!settings.cloudinary.saved || !settings.sanity.tokenSaved}
+                >
+                  <LuGlobe /> Publicar ahora
+                </Button>
+              </div>
+            </div>
+          </Card>
           {error && (
             <Typography variant='label' className='text-alert-500'>
               {error}
@@ -261,6 +327,15 @@ export const SettingsPage = ({ settings, onSaved }: Props) => {
           </div>
         </form>
       </FormProvider>
+      <div className='max-w-5xl'>
+        <WatermarkCard
+          settings={settings}
+          onApplied={(saved, library) => {
+            onSaved(saved);
+            onLibrary(library);
+          }}
+        />
+      </div>
     </main>
   );
 };

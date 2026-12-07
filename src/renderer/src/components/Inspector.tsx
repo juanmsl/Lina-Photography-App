@@ -1,7 +1,7 @@
 import { Button, Input, Select, Switch, Textarea, Typography } from 'polpo/components';
 import { useState, type ReactNode } from 'react';
 import { FormProvider, useForm, type FieldValues } from 'react-hook-form';
-import { LuLock, LuSave } from 'react-icons/lu';
+import { LuFileUp, LuLayers, LuLock, LuSave } from 'react-icons/lu';
 
 import { projectsWith } from '../status';
 
@@ -10,6 +10,8 @@ import { StatusBadge } from './StatusBadge';
 import type { Category, EditTarget, Library, Photo, Project } from '../../../shared/api';
 
 type Save = (target: EditTarget) => Promise<void>;
+
+type PhotoActions = { onOpenVersions: (photo: Photo) => void; onUploadFile: (photo: Photo) => Promise<void> };
 
 const Section = ({ title, children }: { title: string; children: ReactNode }) => (
   <section className='flex flex-col gap-3'>
@@ -94,8 +96,29 @@ const required = {
   validate: (v: string) => v.trim() !== '' || 'No puede quedar vacío',
 };
 
-const PhotoInspector = ({ photo, library, onSave }: { photo: Photo; library: Library; onSave: Save }) => {
+const PhotoInspector = ({
+  photo,
+  library,
+  onSave,
+  onOpenVersions,
+  onUploadFile,
+}: { photo: Photo; library: Library; onSave: Save } & PhotoActions) => {
   const usedIn = projectsWith(library, photo.key);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+
+  const upload = async () => {
+    setUploading(true);
+    setUploadError(null);
+
+    try {
+      await onUploadFile(photo);
+    } catch (e) {
+      setUploadError((e as Error).message);
+    } finally {
+      setUploading(false);
+    }
+  };
 
   return (
     <>
@@ -112,6 +135,27 @@ const PhotoInspector = ({ photo, library, onSave }: { photo: Photo; library: Lib
           </div>
         )}
       </div>
+      <div className='flex gap-2'>
+        {photo.status === 'uploaded' ? (
+          <>
+            <Button color='primary' variant='outlined' size='small' onClick={() => onOpenVersions(photo)}>
+              <LuLayers /> Ver versiones
+            </Button>
+            <Button color='primary' variant='text' size='small' isLoading={uploading} onClick={() => void upload()}>
+              <LuFileUp /> Reemplazar archivo
+            </Button>
+          </>
+        ) : (
+          <Button color='primary' size='small' isLoading={uploading} onClick={() => void upload()}>
+            <LuFileUp /> Subir archivo
+          </Button>
+        )}
+      </div>
+      {uploadError && (
+        <Typography variant='small' className='text-alert-500'>
+          {uploadError}
+        </Typography>
+      )}
       <Section title='En proyectos'>
         <Typography variant='label' noPadding className='text-ash'>
           {usedIn.length ? usedIn.map(p => p.title).join(' · ') : 'En ningún proyecto'}
@@ -233,16 +277,23 @@ type Props = {
   project: Project | null;
   category: Category | null;
   onSave: Save;
-};
+} & PhotoActions;
 
 /**
  * Right panel: the selected photo, or else the project or category being
  * viewed. Remounted with a `key` per document, so each form starts from the
  * saved values.
  */
-export const Inspector = ({ library, photo, project, category, onSave }: Props) => {
+export const Inspector = ({ library, photo, project, category, onSave, onOpenVersions, onUploadFile }: Props) => {
   const content = photo ? (
-    <PhotoInspector key={photo._id} photo={photo} library={library} onSave={onSave} />
+    <PhotoInspector
+      key={photo._id}
+      photo={photo}
+      library={library}
+      onSave={onSave}
+      onOpenVersions={onOpenVersions}
+      onUploadFile={onUploadFile}
+    />
   ) : project ? (
     <ProjectInspector key={project._id} project={project} library={library} onSave={onSave} />
   ) : category ? (

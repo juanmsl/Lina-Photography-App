@@ -7,13 +7,15 @@ import { Inspector } from '../components/Inspector';
 import { PhotoCard } from '../components/PhotoCard';
 import { photosOf, type View } from '../status';
 
-import type { EditTarget, Library, PhotoStatus } from '../../../shared/api';
+import type { EditTarget, Library, Photo, PhotoStatus } from '../../../shared/api';
 
 type Props = {
   library: Library;
   view: View;
   search: string;
   onSave: (target: EditTarget) => Promise<void>;
+  onOpenVersions: (photo: Photo) => void;
+  onUploadFile: (photo: Photo) => Promise<void>;
 };
 
 type Filter = 'all' | PhotoStatus;
@@ -31,7 +33,7 @@ const normalize = (text: string) =>
     .toLowerCase();
 
 /** "01 · Organizar" in the Figma file: the photos of the selected view and the inspector. */
-export const LibraryPage = ({ library, view, search, onSave }: Props) => {
+export const LibraryPage = ({ library, view, search, onSave, onOpenVersions, onUploadFile }: Props) => {
   const [filter, setFilter] = useState<Filter>('all');
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
 
@@ -127,7 +129,15 @@ export const LibraryPage = ({ library, view, search, onSave }: Props) => {
           </div>
         )}
       </main>
-      <Inspector library={library} photo={selected} project={project} category={category} onSave={onSave} />
+      <Inspector
+        library={library}
+        photo={selected}
+        project={project}
+        category={category}
+        onSave={onSave}
+        onOpenVersions={onOpenVersions}
+        onUploadFile={onUploadFile}
+      />
     </div>
   );
 };

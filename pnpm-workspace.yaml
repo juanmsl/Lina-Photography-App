@@ -1,4 +1,7 @@
 allowBuilds:
+  # Downloads the Electron binary on install.
   electron: true
   esbuild: true
+  # Only for Windows installers, which this app does not build.
+  electron-winstaller: false
 engineStrict: true
