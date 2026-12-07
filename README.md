@@ -93,7 +93,9 @@ The screens follow the Figma file:
   unique), title, description and place, choose a project and "Asignar y subir": the photo goes to Cloudinary as
   `lina/photos/<name>` with its versions generated right away, is created in Sanity as `photo-<key>` and is added
   at the end of the project's gallery (two per row; it becomes the cover if the project has none). A photo whose
-  name already exists in Sanity is never uploaded over it. Progress shows in a panel at the bottom.
+  name already exists in Sanity is never uploaded over it. On import the app reads the original file's EXIF
+  (the web copy has none): ISO, exposure, aperture, focal length, GPS position and altitude, shown as "Datos de toma"
+  and saved with the photo in Sanity (`camera`, `latitude`, `longitude`, `altitude`, in the site's shapes). Progress shows in a panel at the bottom.
 - **05 · Eliminar foto:** "Eliminar foto" at the end of the inspector (01) and in the header of 02 opens a
   confirmation that lists what is deleted (the files in Cloudinary, the Sanity document and its place in each
   project). If the photo is a project's cover, a new cover must be chosen first. In one Sanity transaction the
@@ -111,5 +113,4 @@ The screens follow the Figma file:
 
 ## Next
 
-- Read camera data (ISO, exposure…) from the photo's EXIF on import.
 - Sign and notarize the app with an Apple Developer ID.

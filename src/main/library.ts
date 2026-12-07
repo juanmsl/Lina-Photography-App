@@ -21,7 +21,7 @@ const LIBRARY_QUERY = `{
     "blueToColorKey": blueToColor->key
   },
   "photos": *[_type == "photo"] | order(title asc) {
-    _id, key, file, width, height, title, description, region, latitude, longitude, altitude,
+    _id, key, file, width, height, title, description, region, latitude, longitude, altitude, camera,
     "watermark": coalesce(watermark, true),
     "provisional": coalesce(provisional, false)
   }

@@ -48,6 +48,12 @@ export type CheckResult = { ok: boolean; checks: Array<Check> };
 /** Degrees and minutes with their hemisphere (N/S, O/E), as stored in Sanity. */
 export type Coordinate = { degrees: number; minutes: number; hemisphere: string };
 
+/** Camera settings of a shot, as the site stores them: exposure like "1/250", aperture f/…, focal length in mm. */
+export type Camera = { iso?: number; exposure?: string; aperture?: number; focalLength?: number };
+
+/** What the EXIF of the original file says about the shot. Every field is optional. */
+export type ShotData = { camera?: Camera; latitude?: Coordinate; longitude?: Coordinate; altitude?: string };
+
 export type PhotoStatus = 'uploaded' | 'missing';
 
 export type Photo = {
@@ -63,6 +69,7 @@ export type Photo = {
   latitude?: Coordinate;
   longitude?: Coordinate;
   altitude?: string;
+  camera?: Camera;
   watermark: boolean;
   provisional: boolean;
   /** Whether the original is in Cloudinary (lina/photos/<name>). */
@@ -167,6 +174,8 @@ export type InboxItem = {
   description: string;
   region: string;
   watermark: boolean;
+  /** Shot data read from the original file's EXIF on import (the web copy has none). */
+  shot?: ShotData;
   /** Last upload error, if any. */
   error?: string;
 };

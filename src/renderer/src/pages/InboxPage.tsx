@@ -4,6 +4,7 @@ import { useEffect, useState, type DragEvent } from 'react';
 import { LuCheck, LuCloudUpload, LuTrash2 } from 'react-icons/lu';
 
 import { api } from '../api';
+import { ShotFacts } from '../components/ShotFacts';
 
 import type { InboxItem, InboxPatch, Library } from '../../../shared/api';
 
@@ -66,6 +67,7 @@ const ItemEditor = ({ item, onChange }: { item: InboxItem; onChange: (patch: Inb
         value={item.watermark}
         setValue={watermark => void onChange({ watermark })}
       />
+      <ShotFacts shot={item.shot ?? {}} empty='El archivo no trae datos de cámara (EXIF).' />
     </div>
   );
 };
