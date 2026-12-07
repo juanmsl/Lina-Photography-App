@@ -1,7 +1,7 @@
 import { configure, photoPublicId, regeneratePhoto, siteUrls, uploadedPhotoIds, photoVersions } from './cloudinary';
 import { loadLibrary } from './library';
 import { mutate, query } from './sanity';
-import { markChanged, readSecrets, updatePlain } from './settings';
+import { markChanged, readPlain, readSecrets, updatePlain } from './settings';
 
 import type { PhotoVersions, Progress, PublishResult } from '../shared/api';
 
@@ -77,6 +77,7 @@ export const regenerateAll = async (send: (p: Progress) => void) => {
  *    is now. Its build reads the URLs from the content (lina-nieto, pnpm content).
  */
 export const publish = async (send: (p: Progress) => void): Promise<PublishResult> => {
+  const pending = (await readPlain()).unpublished;
   const step = (message: string) => send({ task: 'publish', stage: 'running', message });
 
   if (!(await configure())) throw new Error('Falta la CLOUDINARY_URL (Configuración).');
@@ -95,7 +96,7 @@ export const publish = async (send: (p: Progress) => void): Promise<PublishResul
     ...withoutFile.map(p => ({ patch: { id: p._id, unset: ['urls'] } })),
   ];
 
-  for (let i = 0; i < mutations.length; i += 100) await mutate(mutations.slice(i, i + 100));
+  for (let i = 0; i < mutations.length; i += 100) await mutate(mutations.slice(i, i + 100), { publishing: true });
 
   const { deployHookUrl } = await readSecrets();
   let deployed = false;
@@ -115,8 +116,13 @@ export const publish = async (send: (p: Progress) => void): Promise<PublishResul
   }
 
   const publishedAt = new Date().toISOString();
+  // Only a deploy puts the changes on the site; a change saved while publishing stays pending.
+  const { unpublished } = await readPlain();
 
-  await updatePlain({ lastPublishedAt: publishedAt });
+  await updatePlain({
+    lastPublishedAt: publishedAt,
+    ...(deployed ? { unpublished: unpublished.filter(id => !pending.includes(id)) } : {}),
+  });
   send({
     task: 'publish',
     stage: 'done',

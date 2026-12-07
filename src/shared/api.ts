@@ -22,6 +22,8 @@ export type SettingsView = {
     /** Whether the Vercel Deploy Hook URL is saved in the Keychain. */
     deployHookSaved: boolean;
     lastPublishedAt: string | null;
+    /** Sanity documents changed since the last publication (the site does not show them yet). */
+    unpublished: number;
   };
   /** The watermark last applied to Cloudinary (or the site's defaults). */
   watermark: WatermarkSettings;
@@ -129,6 +131,8 @@ export type Library = {
   /** When the library was read, and any part that could not be read (e.g. Cloudinary not configured). */
   loadedAt: string;
   warnings: Array<string>;
+  /** Sanity documents changed since the last publication (the site does not show them yet). */
+  unpublished: number;
 };
 
 /** Fields the window can change on each kind of document. */

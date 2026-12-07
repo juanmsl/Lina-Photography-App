@@ -1,4 +1,4 @@
-import { readPlain, readSecrets } from './settings';
+import { markUnpublished, readPlain, readSecrets } from './settings';
 
 import type { CheckResult } from '../shared/api';
 
@@ -63,7 +63,22 @@ export const query = async <T>(groq: string, params: Record<string, unknown> = {
   return (await response.json()).result as T;
 };
 
-export const mutate = async (mutations: Array<Mutation>, { dryRun = false } = {}) => {
+/** IDs of the documents a set of mutations touches (create*, patch or delete). */
+const touchedIds = (mutations: Array<Mutation>) =>
+  mutations.flatMap(m =>
+    Object.values(m).flatMap(body => {
+      const { _id, id } = (body ?? {}) as { _id?: unknown; id?: unknown };
+      const value = _id ?? id;
+
+      return typeof value === 'string' ? [value] : [];
+    }),
+  );
+
+/**
+ * Applies mutations to the published documents. Every change is remembered as not yet on the site until the next
+ * publication (`publishing` marks the publication's own writes, which do not count).
+ */
+export const mutate = async (mutations: Array<Mutation>, { dryRun = false, publishing = false } = {}) => {
   const { base, dataset, token } = await connection();
 
   if (!token) throw new Error('Falta el token de Sanity para guardar cambios (Configuración).');
@@ -82,7 +97,11 @@ export const mutate = async (mutations: Array<Mutation>, { dryRun = false } = {}
 
   if (!response.ok) throw await failure(response);
 
-  return response.json();
+  const result = await response.json();
+
+  if (!dryRun && !publishing) await markUnpublished(touchedIds(mutations));
+
+  return result;
 };
 
 /** Sets the given fields; empty strings and undefined remove the field instead. */

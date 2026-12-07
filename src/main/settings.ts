@@ -29,6 +29,8 @@ type Plain = {
   lastPublishedAt: string | null;
   /** Photos whose watermark choice changed after their versions were made (Figma's "Cambió"). */
   changed: Array<string>;
+  /** Sanity documents changed since the last publication: the site does not show them yet. */
+  unpublished: Array<string>;
 };
 type Secrets = { cloudinaryUrl?: string; sanityToken?: string; deployHookUrl?: string };
 
@@ -38,6 +40,7 @@ const DEFAULTS: Plain = {
   watermark: DEFAULT_WATERMARK,
   lastPublishedAt: null,
   changed: [],
+  unpublished: [],
 };
 
 const dir = () => app.getPath('userData');
@@ -78,6 +81,15 @@ export const markChanged = async (ids: Array<string>, changed: boolean) => {
   }
 
   await updatePlain({ changed: [...current] });
+};
+
+/** Remembers documents changed in Sanity since the last publication. */
+export const markUnpublished = async (ids: Array<string>) => {
+  if (!ids.length) return;
+
+  const { unpublished } = await readPlain();
+
+  await updatePlain({ unpublished: [...new Set([...unpublished, ...ids])] });
 };
 
 /** Decrypted secrets, for the main process only. */
@@ -143,7 +155,11 @@ export const settingsView = async (): Promise<SettingsView> => {
       dataset: plain.sanityDataset,
       tokenSaved: Boolean(secrets.sanityToken),
     },
-    publishing: { deployHookSaved: Boolean(secrets.deployHookUrl), lastPublishedAt: plain.lastPublishedAt },
+    publishing: {
+      deployHookSaved: Boolean(secrets.deployHookUrl),
+      lastPublishedAt: plain.lastPublishedAt,
+      unpublished: plain.unpublished.length,
+    },
     watermark: plain.watermark,
     encryptionAvailable: await safeStorage.isAsyncEncryptionAvailable(),
   };
