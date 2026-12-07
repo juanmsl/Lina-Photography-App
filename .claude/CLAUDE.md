@@ -13,7 +13,8 @@ the content of https://linanieto.com, whose repo is `lina-nieto` (github.com/jua
 
 - Remote: github.com/juanmsl/Lina-Photography-App. `main` has every screen (01–04), uploads, versions, watermark,
   publishing and packaging (#1), plus the fixes from the first real run (#2).
-- Delete a photo is built (`feat/delete-photo`; see Decisions → Deleting a photo); not yet tried with a real photo.
+- Delete a photo is built (`feat/delete-photo`; see Decisions → Deleting a photo) and was tried on 2026-12-07 with a
+  test photo that was the cover of Macro: Macro came back identical and the photo left Sanity and Cloudinary.
 - Moving photos between projects, choosing the cover and reordering a gallery are built (`feat/move-and-order`,
   stacked on `feat/delete-photo`). Their Sanity mutations were checked with `dryRun` against the real dataset; not
   yet saved for real.
@@ -81,7 +82,7 @@ Electron + electron-vite, React 19, TypeScript, Polpo UI, Tailwind v4. Node 24 a
     site is consistent.
   - Photos in "03 · Sin organizar" are not deleted with this flow: "Quitar de la lista" already removes the local
     copy.
-  - Ask Juan before trying it with a real photo.
+  - Ask Juan before deleting a real photo while testing.
 - Packaging: every package is a devDependency and main/preload bundle their deps, so the app ships no node_modules.
 - Look: Cuarto oscuro (dark only). Sizes in the UI use the `t-*` utilities, not `text-<size>`, because Polpo's `cn`
   drops `text-<size>` next to a text color. Buttons use `color='primary'` (bone): Polpo's default gray is invisible
