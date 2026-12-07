@@ -73,8 +73,8 @@ export const PhotoCard = ({ photo, checked, focused, onSelect, onToggle }: Props
         aria-label={`Seleccionar ${photo.file}`}
         onClick={onToggle}
         className={cn(
-          'absolute top-2 left-2 flex size-5 items-center justify-center rounded-[0.3125rem] border-[1.5px] transition-colors',
-          checked ? 'border-gold bg-gold text-ink' : 'border-bone bg-ink/40 text-transparent hover:bg-ink/70',
+          'absolute top-2 left-2 flex size-5 items-center justify-center rounded-[0.3125rem] border-[1.5px] shadow-[0_0_0_1px_rgba(10,10,11,0.5),0_1px_4px_rgba(0,0,0,0.4)] transition-colors',
+          checked ? 'border-gold bg-gold text-ink' : 'border-bone bg-ink/55 text-transparent hover:bg-ink/70',
         )}
       >
         <LuCheck className='size-3.5' strokeWidth={3} />
