@@ -95,7 +95,15 @@ export type Project = {
   /** Photo keys: the cover first, then the gallery rows, without repeats (the order of the project page). */
   photoKeys: Array<string>;
   coverKey: string | null;
+  /** The project page's gallery and the preview on its category page, row by row (photo keys). */
+  gallery: Array<PhotoRow>;
+  preview: Array<PhotoRow>;
+  /** Photo of the "blue to color" block, if the project has one. */
+  blueToColorKey: string | null;
 };
+
+/** A row of a project's gallery or preview: its Sanity `_key` and the keys of its photos, in order. */
+export type PhotoRow = { _key: string; keys: Array<string> };
 
 export type Library = {
   categories: Array<Category>;
@@ -172,12 +180,18 @@ export type ImportResult = { inbox: Array<InboxItem>; skipped: Array<string> };
 
 /** A step of a long task, sent from the main process while it runs. */
 export type Progress = {
-  task: 'upload' | 'watermark' | 'publish' | 'regenerate';
+  task: 'upload' | 'watermark' | 'publish' | 'regenerate' | 'delete';
   /** The inbox item or photo it refers to, when it is per photo. */
   id?: string;
   stage: 'running' | 'done' | 'error';
   message: string;
 };
+
+/**
+ * After deleting a photo: the library read again and, if Cloudinary could not
+ * delete the files (the photo is already gone from Sanity), why.
+ */
+export type DeleteResult = { library: Library; cloudinaryError: string | null };
 
 export type PublishResult = { signed: number; withoutFile: number; deployed: boolean; publishedAt: string };
 
@@ -206,6 +220,12 @@ export type ReveladoApi = {
   uploadInbox: (ids: Array<string>, projectId: string | null) => Promise<{ inbox: Array<InboxItem>; library: Library }>;
   /** Uploads a file for a photo that already exists in Sanity (first upload or replacement). */
   uploadFileFor: (photoId: string) => Promise<Library | null>;
+  /**
+   * Deletes a photo: takes it out of its projects (a project whose cover it is
+   * gets the one in `newCovers`, project ID → photo ID), deletes it from Sanity
+   * and then its original and versions from Cloudinary.
+   */
+  deletePhoto: (photoId: string, newCovers: Record<string, string>) => Promise<DeleteResult>;
 
   getVersions: (photoId: string) => Promise<PhotoVersions>;
   regenerate: (photoId: string) => Promise<PhotoVersions>;
@@ -240,6 +260,7 @@ export const CHANNELS = {
   removeInboxItems: 'inbox:remove',
   uploadInbox: 'inbox:upload',
   uploadFileFor: 'photo:upload-file',
+  deletePhoto: 'photo:delete',
   getVersions: 'photo:versions',
   regenerate: 'photo:regenerate',
   regenerateAll: 'photos:regenerate-all',

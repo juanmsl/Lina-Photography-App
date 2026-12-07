@@ -1,13 +1,18 @@
 import { Badge, Button, Typography } from 'polpo/components';
 import { cn } from 'polpo/helpers';
 import { useCallback, useEffect, useState } from 'react';
-import { LuArrowLeft, LuCopy, LuFileUp, LuLock, LuRefreshCw } from 'react-icons/lu';
+import { LuArrowLeft, LuCopy, LuFileUp, LuLock, LuRefreshCw, LuTrash2 } from 'react-icons/lu';
 
 import { api } from '../api';
 
 import type { Library, Photo, PhotoVersions } from '../../../shared/api';
 
-type Props = { photo: Photo; onBack: () => void; setLibrary: (library: Library) => void };
+type Props = {
+  photo: Photo;
+  onBack: () => void;
+  setLibrary: (library: Library) => void;
+  onDelete: (photo: Photo) => void;
+};
 
 const formatBytes = (bytes: number | null) =>
   bytes === null
@@ -17,7 +22,7 @@ const formatBytes = (bytes: number | null) =>
       : `${Math.round(bytes / 1024)} KB`;
 
 /** "02 · Versiones de una foto" in the Figma file. */
-export const VersionsPage = ({ photo, onBack, setLibrary }: Props) => {
+export const VersionsPage = ({ photo, onBack, setLibrary, onDelete }: Props) => {
   const [data, setData] = useState<PhotoVersions | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -132,6 +137,9 @@ export const VersionsPage = ({ photo, onBack, setLibrary }: Props) => {
           onClick={() => void action('regenerate')}
         >
           <LuRefreshCw /> Regenerar versiones
+        </Button>
+        <Button variant='text' color='alert' size='small' disabled={busy !== null} onClick={() => onDelete(photo)}>
+          <LuTrash2 /> Eliminar foto
         </Button>
       </div>
       {error && (

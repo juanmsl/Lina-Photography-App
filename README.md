@@ -88,6 +88,12 @@ The screens follow the Figma file:
   `lina/photos/<name>` with its versions generated right away, is created in Sanity as `photo-<key>` and is added
   at the end of the project's gallery (two per row; it becomes the cover if the project has none). A photo whose
   name already exists in Sanity is never uploaded over it. Progress shows in a panel at the bottom.
+- **05 · Eliminar foto:** "Eliminar foto" at the end of the inspector (01) and in the header of 02 opens a
+  confirmation that lists what is deleted (the files in Cloudinary, the Sanity document and its place in each
+  project). If the photo is a project's cover, a new cover must be chosen first. In one Sanity transaction the
+  photo leaves every gallery and preview (rows left empty are dropped), the new cover is set and the document is
+  deleted; only then are the original and its versions deleted in Cloudinary (`invalidate`). If that last step
+  fails, the app says so: the file is orphaned but the site stays consistent.
 - **04 · Configuración:** the accounts and checks, the watermark and publishing.
   - **Marca de agua:** width, gap, angle and opacity of the LN tile, with a preview at 50 %. "Aplicar y regenerar"
     uploads the new `lina/watermark`, updates the named transformations and regenerates every photo's versions.
@@ -99,10 +105,6 @@ The screens follow the Figma file:
 
 ## Next
 
-- **Delete a photo** (designed in Figma, screen "05 · Eliminar foto — confirmación"): from the inspector (01) or
-  the versions screen (02), with a confirmation that lists what is deleted and asks for a new cover when the photo
-  is one. It removes the photo from its projects, then its Sanity document, then its files in Cloudinary. Details
-  in `.claude/CLAUDE.md` → Decisions.
 - Move photos between projects and reorder galleries.
 - Read camera data (ISO, exposure…) from the photo's EXIF on import.
 - Sign and notarize the app with an Apple Developer ID.

@@ -13,7 +13,7 @@ the content of https://linanieto.com, whose repo is `lina-nieto` (github.com/jua
 
 - Remote: github.com/juanmsl/Lina-Photography-App. `main` has every screen (01–04), uploads, versions, watermark,
   publishing and packaging (#1), plus the fixes from the first real run (#2).
-- Next to build: **delete a photo** (designed in Figma, not built yet; see Decisions → Deleting a photo).
+- Delete a photo is built (`feat/delete-photo`; see Decisions → Deleting a photo); not yet tried with a real photo.
 - First real run (2026-12-07, macOS, real accounts): settings, connection checks, library, editing, import, upload
   to a project, versions and the unsigned package work. Not yet tried from the app: regenerating versions,
   applying the watermark and publishing.

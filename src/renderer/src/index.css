@@ -55,7 +55,10 @@
   --color-info: #f2efea;
   --color-info-500: #f2efea;
   --color-alert: #e07a6a;
+  --color-alert-400: #e07a6a;
   --color-alert-500: #e07a6a;
+  /* coral filled with ink text ("Eliminar foto") */
+  --color-alert-foreground: #0a0a0b;
 
   --font-main: 'Hanken Grotesk', 'Helvetica Neue', Arial, sans-serif;
   --font-title: 'Bricolage Grotesque', 'Hanken Grotesk', sans-serif;

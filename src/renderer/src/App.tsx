@@ -2,6 +2,7 @@ import { Button, Typography } from 'polpo/components';
 import { useCallback, useEffect, useState } from 'react';
 
 import { api } from './api';
+import { DeletePhotoDialog } from './components/DeletePhotoDialog';
 import { ProgressPanel } from './components/ProgressPanel';
 import { Sidebar } from './components/Sidebar';
 import { TitleBar } from './components/TitleBar';
@@ -11,7 +12,7 @@ import { SettingsPage } from './pages/SettingsPage';
 import { VersionsPage } from './pages/VersionsPage';
 
 import type { View } from './status';
-import type { EditTarget, InboxItem, Library, Photo, SettingsView } from '../../shared/api';
+import type { DeleteResult, EditTarget, InboxItem, Library, Photo, SettingsView } from '../../shared/api';
 
 type Load = { status: 'idle' | 'loading' | 'ready' | 'error'; error?: string };
 
@@ -26,6 +27,7 @@ export const App = () => {
   const [search, setSearch] = useState('');
   const [publishing, setPublishing] = useState(false);
   const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null);
+  const [toDelete, setToDelete] = useState<Photo | null>(null);
 
   const configured = Boolean(settings?.sanity.projectId);
 
@@ -76,6 +78,22 @@ export const App = () => {
     const next = await api.uploadFileFor(photo._id);
 
     if (next) setLibrary(next);
+  };
+
+  const deleted = ({ library: next, cloudinaryError }: DeleteResult) => {
+    const photo = toDelete;
+
+    setLibrary(next);
+    setToDelete(null);
+    setVersionsKey(null);
+    setNotice(
+      cloudinaryError
+        ? {
+            text: `${photo?.file} se eliminó de Sanity, pero no de Cloudinary (${cloudinaryError}). Bórrala desde la consola de Cloudinary.`,
+            error: true,
+          }
+        : { text: `${photo?.file} eliminada. linanieto.com la deja de mostrar en la próxima publicación.` },
+    );
   };
 
   const importPhotos = async () => {
@@ -154,7 +172,14 @@ export const App = () => {
       </main>
     );
   } else if (library && versionsPhoto) {
-    content = <VersionsPage photo={versionsPhoto} onBack={() => setVersionsKey(null)} setLibrary={setLibrary} />;
+    content = (
+      <VersionsPage
+        photo={versionsPhoto}
+        onBack={() => setVersionsKey(null)}
+        setLibrary={setLibrary}
+        onDelete={setToDelete}
+      />
+    );
   } else if (library && view.kind === 'inbox') {
     content = <InboxPage inbox={inbox} setInbox={setInbox} library={library} setLibrary={setLibrary} />;
   } else if (library) {
@@ -166,6 +191,7 @@ export const App = () => {
         onSave={save}
         onOpenVersions={photo => setVersionsKey(photo.key)}
         onUploadFile={uploadFile}
+        onDelete={setToDelete}
       />
     );
   } else {
@@ -218,6 +244,16 @@ export const App = () => {
         {content}
       </div>
       <ProgressPanel />
+      {library && toDelete && (
+        <DeletePhotoDialog
+          key={toDelete._id}
+          photo={toDelete}
+          library={library}
+          isOpen
+          onClose={() => setToDelete(null)}
+          onDeleted={deleted}
+        />
+      )}
     </div>
   );
 };
