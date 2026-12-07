@@ -92,7 +92,11 @@ export const DeletePhotoDialog = ({ photo, library, isOpen, onClose, onDeleted }
       onClose={close}
       position='center'
       backdrop='opaque'
-      closeOnClickOutside={!deleting}
+      /*
+       * Only Cancelar or Escape close it: the cover select's menu lives outside the modal, so a click on it
+       * would count as a click outside.
+       */
+      closeOnClickOutside={false}
       className='w-[32.5rem] max-w-[calc(100vw-2rem)] rounded-[0.875rem] border border-border bg-raised shadow-[0_24px_64px_rgba(0,0,0,0.6)]'
     >
       <div role='alertdialog' aria-labelledby='delete-photo-title' className='flex flex-col gap-[1.125rem] p-6'>
