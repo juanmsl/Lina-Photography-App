@@ -3,9 +3,9 @@ import { useState, type ReactNode } from 'react';
 import { FormProvider, useForm, type FieldValues } from 'react-hook-form';
 import { LuFileUp, LuLayers, LuLock, LuSave, LuTrash2 } from 'react-icons/lu';
 
-import { projectsWith } from '../status';
 import { useChangedFields } from '../use-changed-fields';
 
+import { PhotoPlace } from './PhotoPlace';
 import { StatusBadge } from './StatusBadge';
 
 import type { Category, EditTarget, Library, Photo, Project } from '../../../shared/api';
@@ -16,6 +16,7 @@ type PhotoActions = {
   onOpenVersions: (photo: Photo) => void;
   onUploadFile: (photo: Photo) => Promise<void>;
   onDelete: (photo: Photo) => void;
+  onLibrary: (library: Library) => void;
 };
 
 const Section = ({ title, children }: { title: string; children: ReactNode }) => (
@@ -106,8 +107,9 @@ const PhotoInspector = ({
   onOpenVersions,
   onUploadFile,
   onDelete,
-}: { photo: Photo; library: Library; onSave: Save } & PhotoActions) => {
-  const usedIn = projectsWith(library, photo.key);
+  onLibrary,
+  viewed,
+}: { photo: Photo; library: Library; viewed: Project | null; onSave: Save } & PhotoActions) => {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
 
@@ -160,11 +162,7 @@ const PhotoInspector = ({
           {uploadError}
         </Typography>
       )}
-      <Section title='En proyectos'>
-        <Typography variant='label' noPadding className='text-ash'>
-          {usedIn.length ? usedIn.map(p => p.title).join(' · ') : 'En ningún proyecto'}
-        </Typography>
-      </Section>
+      <PhotoPlace photo={photo} library={library} viewed={viewed} onLibrary={onLibrary} />
       <Section title='Datos para el sitio'>
         <EditForm
           defaultValues={{
@@ -302,6 +300,7 @@ export const Inspector = ({
   onOpenVersions,
   onUploadFile,
   onDelete,
+  onLibrary,
 }: Props) => {
   const content = photo ? (
     <PhotoInspector
@@ -312,6 +311,8 @@ export const Inspector = ({
       onOpenVersions={onOpenVersions}
       onUploadFile={onUploadFile}
       onDelete={onDelete}
+      onLibrary={onLibrary}
+      viewed={project}
     />
   ) : project ? (
     <ProjectInspector key={project._id} project={project} library={library} onSave={onSave} />

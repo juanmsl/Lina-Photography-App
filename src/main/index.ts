@@ -11,6 +11,7 @@ import {
   type WatermarkSettings,
 } from '../shared/api';
 
+import { movePhoto, reorderGallery, setCover } from './arrange';
 import { applyWatermark, checkCloudinary } from './cloudinary';
 import { deletePhoto } from './deletion';
 import {
@@ -110,6 +111,13 @@ const registerIpc = () => {
     deletePhoto(photoId, newCovers && typeof newCovers === 'object' ? newCovers : {}, send),
   );
 
+  handle(CHANNELS.movePhoto, (photoId: string, fromId: string | null, toId: string) =>
+    movePhoto(photoId, fromId, toId),
+  );
+  handle(CHANNELS.setCover, (projectId: string, photoId: string) => setCover(projectId, photoId));
+  handle(CHANNELS.reorderGallery, (projectId: string, photoIds: Array<string>) =>
+    reorderGallery(projectId, Array.isArray(photoIds) ? photoIds.map(String) : []),
+  );
   handle(CHANNELS.getVersions, (photoId: string) => getVersions(photoId));
   handle(CHANNELS.regenerate, (photoId: string) => regenerate(photoId));
   handle(CHANNELS.regenerateAll, () => regenerateAll(send));

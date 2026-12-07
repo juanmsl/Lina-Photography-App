@@ -192,6 +192,7 @@ export const App = () => {
         onOpenVersions={photo => setVersionsKey(photo.key)}
         onUploadFile={uploadFile}
         onDelete={setToDelete}
+        onLibrary={setLibrary}
       />
     );
   } else {
