@@ -99,6 +99,10 @@ The screens follow the Figma file:
 
 ## Next
 
+- **Delete a photo** (designed in Figma, screen "05 · Eliminar foto — confirmación"): from the inspector (01) or
+  the versions screen (02), with a confirmation that lists what is deleted and asks for a new cover when the photo
+  is one. It removes the photo from its projects, then its Sanity document, then its files in Cloudinary. Details
+  in `.claude/CLAUDE.md` → Decisions.
 - Move photos between projects and reorder galleries.
 - Read camera data (ISO, exposure…) from the photo's EXIF on import.
 - Sign and notarize the app with an Apple Developer ID.
