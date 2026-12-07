@@ -48,12 +48,12 @@ export const LibraryPage = ({ library, view, search, onSave, onOpenVersions, onU
 
   const inView = useMemo(() => photosOf(library, view), [library, view]);
   const query = normalize(search.trim());
-  const shown = inView.filter(
-    p =>
-      (filter === 'all' || p.status === filter) &&
-      (!query || normalize([p.title, p.file, p.region ?? '', p.description].join(' ')).includes(query)),
-  );
-  const count = (status: PhotoStatus) => inView.filter(p => p.status === status).length;
+  // The counts follow the search, so the header and the tabs always describe what the grid can show.
+  const matching = query
+    ? inView.filter(p => normalize([p.title, p.file, p.region ?? '', p.description].join(' ')).includes(query))
+    : inView;
+  const shown = matching.filter(p => filter === 'all' || p.status === filter);
+  const count = (status: PhotoStatus) => matching.filter(p => p.status === status).length;
   const selected = shown.find(p => p.key === selectedKey) ?? null;
 
   const [title, voice] =
@@ -82,7 +82,9 @@ export const LibraryPage = ({ library, view, search, onSave, onOpenVersions, onU
           </Typography>
         </div>
         <div className='flex gap-5 font-code t-small'>
-          <span className='text-ash'>{inView.length} fotos</span>
+          <span className='text-ash'>
+            {query ? `${matching.length} de ${inView.length} fotos` : `${inView.length} fotos`}
+          </span>
           <span className='text-moss'>{count('uploaded')} en Cloudinary</span>
           <span className='text-ash'>{count('missing')} sin subir</span>
         </div>
@@ -100,7 +102,7 @@ export const LibraryPage = ({ library, view, search, onSave, onOpenVersions, onU
                   : 'border-transparent text-ash hover:text-foreground',
               )}
             >
-              {label} · {value === 'all' ? inView.length : count(value)}
+              {label} · {value === 'all' ? matching.length : count(value)}
             </button>
           ))}
         </div>
