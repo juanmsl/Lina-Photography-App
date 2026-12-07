@@ -121,7 +121,7 @@ export const PhotoPlace = ({ photo, library, viewed, onLibrary }: Props) => {
               </div>
             </div>
           )}
-          {from && (!to || to._id === from._id) && (
+          {from && to?._id === from._id && (
             <div className='flex items-center gap-2'>
               {isCoverOfFrom ? (
                 <span className='flex items-center gap-1.5 t-label text-gold'>
