@@ -6,13 +6,16 @@ import {
   CHANNELS,
   type EditTarget,
   type InboxPatch,
+  type NewCategory,
+  type NewProject,
   type Progress,
   type SettingsInput,
   type WatermarkSettings,
 } from '../shared/api';
 
 import { movePhoto, reorderGallery, setCover } from './arrange';
-import { applyWatermark, checkCloudinary } from './cloudinary';
+import { applyWatermark, checkCloudinary, planUsage } from './cloudinary';
+import { createCategory, createProject } from './create';
 import { deletePhoto } from './deletion';
 import {
   importPaths,
@@ -91,6 +94,9 @@ const registerIpc = () => {
   handle(CHANNELS.forgetCloudinary, forgetCloudinary);
   handle(CHANNELS.checkCloudinary, checkCloudinary);
   handle(CHANNELS.checkSanity, checkSanity);
+  handle(CHANNELS.getUsage, planUsage);
+  handle(CHANNELS.createProject, (project: NewProject, photoIds: Array<string>) => createProject(project, photoIds));
+  handle(CHANNELS.createCategory, (category: NewCategory) => createCategory(category));
   handle(CHANNELS.loadLibrary, loadLibrary);
   handle(CHANNELS.edit, (target: EditTarget) => edit(target));
   handle(CHANNELS.openExternal, async (url: string) => {
@@ -105,7 +111,9 @@ const registerIpc = () => {
   handle(CHANNELS.getInbox, readInbox);
   handle(CHANNELS.updateInboxItem, (id: string, patch: InboxPatch) => updateInboxItem(id, patch));
   handle(CHANNELS.removeInboxItems, (ids: Array<string>) => removeInboxItems(ids));
-  handle(CHANNELS.uploadInbox, (ids: Array<string>, projectId: string | null) => uploadInbox(ids, projectId, send));
+  handle(CHANNELS.uploadInbox, (ids: Array<string>, projectId: string | null, newProject: NewProject | null) =>
+    uploadInbox(ids, projectId, newProject, send),
+  );
   handle(CHANNELS.uploadFileFor, (photoId: string) => uploadFileFor(window(), photoId, send));
   handle(CHANNELS.deletePhoto, (photoId: string, newCovers: Record<string, string>) =>
     deletePhoto(photoId, newCovers && typeof newCovers === 'object' ? newCovers : {}, send),

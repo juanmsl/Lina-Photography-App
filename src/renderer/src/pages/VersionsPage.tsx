@@ -1,33 +1,45 @@
-import { Badge, Button, Typography } from 'polpo/components';
-import { cn } from 'polpo/helpers';
-import { useCallback, useEffect, useState } from 'react';
-import { LuArrowLeft, LuCopy, LuFileUp, LuLock, LuRefreshCw, LuTrash2 } from 'react-icons/lu';
+import { Button, Typography } from 'polpo/components';
+import { Fragment, useCallback, useEffect, useState } from 'react';
+import { LuChevronRight, LuFileUp, LuRefreshCw, LuTrash2 } from 'react-icons/lu';
 
 import { api } from '../api';
+import { StatusBadge } from '../components/StatusBadge';
+import { ORIGINAL, VersionPreview } from '../components/versions/VersionPreview';
+import { VersionsTable } from '../components/versions/VersionsTable';
+import { formatDay } from '../components/versions/format';
+import { projectsWith } from '../status';
 
-import type { Library, Photo, PhotoVersions } from '../../../shared/api';
+import type { Library, Photo, PhotoVersions, WatermarkSettings } from '../../../shared/api';
 
 type Props = {
   photo: Photo;
+  /** For the breadcrumb (category › project); without it the breadcrumb starts at "Biblioteca". */
+  library?: Library;
   onBack: () => void;
   setLibrary: (library: Library) => void;
   onDelete: (photo: Photo) => void;
 };
 
-const formatBytes = (bytes: number | null) =>
-  bytes === null
-    ? '—'
-    : bytes >= 1024 * 1024
-      ? `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} MB`
-      : `${Math.round(bytes / 1024)} KB`;
+/** "Categoría › Proyecto" of the first project that uses the photo, or "Biblioteca". */
+const placeOf = (photo: Photo, library?: Library): Array<string> => {
+  if (!library) return ['Biblioteca'];
+
+  const project = projectsWith(library, photo.key)[0];
+
+  if (!project) return ['Biblioteca', 'Sin proyecto'];
+
+  const category = library.categories.find(c => c._id === project.categoryId);
+
+  return category ? [category.label, project.title] : [project.title];
+};
 
 /** "02 · Versiones de una foto" in the Figma file. */
-export const VersionsPage = ({ photo, onBack, setLibrary, onDelete }: Props) => {
+export const VersionsPage = ({ photo, library, onBack, setLibrary, onDelete }: Props) => {
   const [data, setData] = useState<PhotoVersions | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
-  const [busy, setBusy] = useState<'regenerate' | 'replace' | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [busy, setBusy] = useState<'regenerate' | 'generate' | 'replace' | null>(null);
+  const [watermark, setWatermark] = useState<WatermarkSettings | null>(null);
 
   const load = useCallback(async () => {
     setError(null);
@@ -41,7 +53,7 @@ export const VersionsPage = ({ photo, onBack, setLibrary, onDelete }: Props) => 
           current ??
           result.versions.find(v => v.name === 'lina_thumb' && v.needed)?.name ??
           result.versions.find(v => v.needed)?.name ??
-          null,
+          ORIGINAL,
       );
     } catch (e) {
       setError((e as Error).message);
@@ -52,20 +64,33 @@ export const VersionsPage = ({ photo, onBack, setLibrary, onDelete }: Props) => 
     void load();
   }, [load]);
 
-  const action = async (kind: 'regenerate' | 'replace') => {
+  useEffect(() => {
+    let current = true;
+
+    // Only for the label over the preview: without it the label is simply not shown.
+    api
+      .getSettings()
+      .then(settings => current && setWatermark(settings.watermark))
+      .catch(() => undefined);
+
+    return () => {
+      current = false;
+    };
+  }, []);
+
+  const action = async (kind: 'regenerate' | 'generate' | 'replace') => {
     setBusy(kind);
     setError(null);
 
     try {
-      if (kind === 'regenerate') setData(await api.regenerate(photo._id));
-      else {
-        const library = await api.uploadFileFor(photo._id);
+      if (kind === 'replace') {
+        const next = await api.uploadFileFor(photo._id);
 
-        if (library) {
-          setLibrary(library);
+        if (next) {
+          setLibrary(next);
           await load();
         }
-      }
+      } else setData(await api.regenerate(photo._id));
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -73,58 +98,58 @@ export const VersionsPage = ({ photo, onBack, setLibrary, onDelete }: Props) => 
     }
   };
 
-  const copyUrls = async () => {
-    const urls =
-      data?.versions
-        .filter(v => v.url)
-        .map(v => `${v.name}: ${v.url}`)
-        .join('\n') ?? '';
-
-    await api.copyText(urls);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  const shown = data?.versions.find(v => v.name === preview) ?? null;
   const generated = data?.versions.filter(v => v.needed && v.generated).length ?? 0;
   const needed = data?.versions.filter(v => v.needed).length ?? 0;
+  const crumbs = placeOf(photo, library);
 
   return (
-    <main className='flex min-w-0 flex-1 flex-col gap-5 overflow-y-auto px-8 pt-5 pb-8'>
-      <button
-        type='button'
-        onClick={onBack}
-        className='flex w-fit items-center gap-1.5 t-label text-ash hover:text-foreground'
-      >
-        <LuArrowLeft className='size-3.5' /> Volver a la biblioteca
-      </button>
-      <div className='flex flex-wrap items-end gap-4'>
-        <div className='flex flex-1 flex-col gap-2'>
+    <main className='flex min-w-0 flex-1 flex-col gap-[1.125rem] overflow-y-auto px-8 pt-[1.375rem] pb-6'>
+      <nav aria-label='Ruta' className='flex items-center gap-1.5 text-xs'>
+        {crumbs.map(crumb => (
+          <Fragment key={crumb}>
+            <button
+              type='button'
+              onClick={onBack}
+              title='Volver a la biblioteca'
+              className='text-smoke transition-colors hover:text-foreground'
+            >
+              {crumb}
+            </button>
+            <LuChevronRight aria-hidden className='size-3 text-smoke' />
+          </Fragment>
+        ))}
+        <span aria-current='page' className='font-code text-ash'>
+          {photo.file}
+        </span>
+      </nav>
+      <div className='flex flex-wrap items-center gap-2.5'>
+        <div className='flex min-w-0 flex-1 flex-col gap-1.5'>
           <div className='flex flex-wrap items-baseline gap-x-3'>
-            <Typography variant='header1' noPadding className='font-title'>
-              {photo.title}
-            </Typography>
+            <h1 className='font-title text-[2rem] leading-tight font-extrabold tracking-[-0.02em]'>{photo.title}</h1>
             {photo.region && (
-              <Typography variant='header3' noPadding className='font-serif text-[1.6rem] text-gold italic'>
-                {photo.region}
-              </Typography>
+              <span className='font-serif text-[1.625rem] leading-tight italic'>
+                <span className='text-gold'>{photo.region}</span>
+              </span>
             )}
           </div>
-          <div className='flex items-center gap-3 font-code t-small text-smoke'>
-            <span>{photo.file}</span>
+          <div className='flex items-center gap-3.5 text-xs'>
+            <StatusBadge status={photo.status} changed={photo.changed} />
             {data && (
-              <span>
-                {generated} de {needed} versiones listas · subida el{' '}
-                {new Date(data.original.uploadedAt).toLocaleDateString('es-CO', { dateStyle: 'medium' })}
+              <span className='font-code text-smoke'>
+                Subida el {formatDay(data.original.uploadedAt)} · {generated} de {needed} versiones listas
               </span>
             )}
           </div>
         </div>
+        <Button variant='text' color='alert' size='small' disabled={busy !== null} onClick={() => onDelete(photo)}>
+          <LuTrash2 /> Eliminar foto
+        </Button>
         <Button
           variant='outlined'
           color='primary'
           size='small'
           isLoading={busy === 'replace'}
+          disabled={busy !== null && busy !== 'replace'}
           onClick={() => void action('replace')}
         >
           <LuFileUp /> Reemplazar archivo
@@ -134,139 +159,34 @@ export const VersionsPage = ({ photo, onBack, setLibrary, onDelete }: Props) => 
           color='primary'
           size='small'
           isLoading={busy === 'regenerate'}
+          disabled={busy !== null && busy !== 'regenerate'}
           onClick={() => void action('regenerate')}
         >
           <LuRefreshCw /> Regenerar versiones
         </Button>
-        <Button variant='text' color='alert' size='small' disabled={busy !== null} onClick={() => onDelete(photo)}>
-          <LuTrash2 /> Eliminar foto
-        </Button>
       </div>
       {error && (
-        <Typography variant='label' className='text-coral'>
+        <Typography variant='label' noPadding className='text-coral'>
           {error}
         </Typography>
       )}
-      <div className='grid min-h-0 grid-cols-[minmax(18rem,26rem)_1fr] gap-7'>
-        <div className='flex flex-col gap-3'>
-          <div className='flex flex-wrap gap-1 rounded-lg border border-border bg-background-paper p-1'>
-            {data?.versions
-              .filter(v => v.needed)
-              .map(v => (
-                <button
-                  key={v.name}
-                  type='button'
-                  onClick={() => setPreview(v.name)}
-                  className={cn(
-                    'flex-1 rounded-md px-2 py-1.5 font-code t-small',
-                    preview === v.name ? 'bg-raised text-foreground' : 'text-ash hover:text-foreground',
-                  )}
-                >
-                  {v.name.replace('lina_', '')}
-                </button>
-              ))}
-          </div>
-          <div className='flex aspect-[4/5] items-center justify-center overflow-hidden rounded-lg bg-raised'>
-            {shown?.url ? (
-              <img
-                key={shown.url}
-                src={shown.url}
-                alt={photo.description}
-                draggable={false}
-                className='size-full object-contain'
-              />
-            ) : (
-              <Typography variant='small' className='text-smoke'>
-                {data ? 'Sin vista previa' : 'Leyendo Cloudinary…'}
-              </Typography>
-            )}
-          </div>
-          {data && (
-            <div className='flex flex-col gap-2 rounded-lg border border-border bg-background-paper p-4'>
-              <div className='flex items-center gap-2 t-label'>
-                <LuLock className='size-3.5 text-smoke' />
-                <span className='flex-1 text-ash'>Original</span>
-                <span className='font-code t-small'>authenticated · sin URL pública</span>
-              </div>
-              <div className='flex justify-between t-label'>
-                <span className='text-ash'>public_id</span>
-                <span className='font-code t-small'>{data.original.publicId}</span>
-              </div>
-              <div className='flex justify-between t-label'>
-                <span className='text-ash'>Archivo</span>
-                <span className='font-code t-small'>
-                  {data.original.size} · {formatBytes(data.original.bytes)}
-                </span>
-              </div>
-              {!data.original.matchesSanity && (
-                <Typography variant='small' noPadding className='text-gold'>
-                  El tamaño en Sanity no coincide con el archivo en Cloudinary: vuelve a subirlo para corregirlo.
-                </Typography>
-              )}
-            </div>
-          )}
-        </div>
-        <section className='flex flex-col overflow-hidden rounded-xl border border-border bg-background-paper'>
-          <div className='flex items-start gap-3 p-4'>
-            <div className='flex flex-1 flex-col gap-1'>
-              <div className='flex items-baseline gap-2'>
-                <Typography variant='header4' noPadding className='font-semibold'>
-                  Versiones
-                </Typography>
-                <span className='font-serif text-[1.05rem] text-ash italic'>7 transformaciones con nombre</span>
-              </div>
-              <Typography variant='small' noPadding className='text-smoke'>
-                Solo estas versiones se pueden entregar (Strict transformations).{' '}
-                {photo.watermark
-                  ? 'Esta foto lleva marca de agua: usa la escalera con marca y la vista ampliada.'
-                  : 'Esta foto va sin marca de agua: solo existe lina_page.'}
-              </Typography>
-            </div>
-            <Button variant='text' color='primary' size='small' disabled={!data} onClick={() => void copyUrls()}>
-              <LuCopy /> {copied ? 'Copiadas' : 'Copiar URLs firmadas'}
-            </Button>
-          </div>
-          <table className='w-full border-t border-border'>
-            <thead>
-              <tr className='bg-background/60 text-left'>
-                {['Versión', 'Límite', 'Marca', 'Resultado', 'Peso', 'Estado'].map(h => (
-                  <th key={h} className='eyebrow px-4 py-2 font-medium'>
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {data?.versions.map(v => (
-                <tr
-                  key={v.name}
-                  onClick={() => v.needed && setPreview(v.name)}
-                  className={cn(
-                    'border-t border-border',
-                    v.needed ? 'cursor-pointer hover:bg-raised/60' : 'opacity-45',
-                    preview === v.name && 'bg-raised',
-                  )}
-                >
-                  <td className='px-4 py-2.5'>
-                    <div className='font-code t-label'>{v.name}</div>
-                    <div className='t-small text-smoke'>{v.use}</div>
-                  </td>
-                  <td className='px-4 font-code t-small text-ash'>{v.limit}</td>
-                  <td className={cn('px-4 t-small', v.watermark ? 'text-ash' : 'text-gold')}>
-                    {v.watermark ? 'Sí' : 'No'}
-                  </td>
-                  <td className='px-4 font-code t-small'>{v.size}</td>
-                  <td className='px-4 font-code t-small text-ash'>{formatBytes(v.bytes)}</td>
-                  <td className='px-4'>
-                    <Badge size='small' radius='full' color={v.generated ? 'active' : 'default'} className='font-code'>
-                      {!v.needed ? 'No aplica' : v.generated ? 'Generada' : 'Pendiente'}
-                    </Badge>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
+      <div className='flex min-h-0 items-start gap-7'>
+        <VersionPreview
+          data={data}
+          preview={preview ?? ORIGINAL}
+          setPreview={setPreview}
+          alt={photo.description}
+          watermark={watermark}
+        />
+        <VersionsTable
+          data={data}
+          watermarked={photo.watermark}
+          preview={preview ?? ORIGINAL}
+          setPreview={setPreview}
+          onGenerate={() => void action('generate')}
+          isGenerating={busy === 'generate'}
+          disabled={busy !== null}
+        />
       </div>
     </main>
   );

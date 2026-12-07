@@ -1,15 +1,21 @@
 import { Button, Input, Select, Switch, Textarea, Typography } from 'polpo/components';
+import { cn } from 'polpo/helpers';
 import { useState, type ReactNode } from 'react';
 import { FormProvider, useForm, type FieldValues } from 'react-hook-form';
-import { LuFileUp, LuLayers, LuLock, LuSave, LuTrash2 } from 'react-icons/lu';
+import { LuDroplet, LuFileUp, LuLayers, LuLock, LuSave, LuTrash2, LuX } from 'react-icons/lu';
 
 import { useChangedFields } from '../use-changed-fields';
 
 import { PhotoPlace } from './PhotoPlace';
+import { Segmented } from './Segmented';
 import { ShotFacts } from './ShotFacts';
 import { StatusBadge } from './StatusBadge';
 
 import type { Category, EditTarget, Library, Photo, Project } from '../../../shared/api';
+import type { IconType } from 'react-icons';
+
+/** Where the inspected photo is in the selection ("1 de 3"), when several are selected. */
+type Position = { index: number; total: number } | null;
 
 type Save = (target: EditTarget) => Promise<void>;
 
@@ -101,6 +107,15 @@ const required = {
   validate: (v: string) => v.trim() !== '' || 'No puede quedar vacío',
 };
 
+/** A row of the Cloudinary section (Figma 01): icon, label and a value on the right. */
+const Row = ({ icon: Icon, label, children }: { icon: IconType; label: string; children: ReactNode }) => (
+  <div className='flex items-center gap-2'>
+    <Icon className='size-3.5 shrink-0 text-ash' />
+    <span className='min-w-0 flex-1 t-caption text-ash'>{label}</span>
+    {children}
+  </div>
+);
+
 const PhotoInspector = ({
   photo,
   library,
@@ -110,30 +125,55 @@ const PhotoInspector = ({
   onDelete,
   onLibrary,
   viewed,
-}: { photo: Photo; library: Library; viewed: Project | null; onSave: Save } & PhotoActions) => {
-  const [uploading, setUploading] = useState(false);
-  const [uploadError, setUploadError] = useState<string | null>(null);
+  position,
+  onCloseSelection,
+}: {
+  photo: Photo;
+  library: Library;
+  viewed: Project | null;
+  onSave: Save;
+  position: Position;
+  onCloseSelection: () => void;
+} & PhotoActions) => {
+  const [busy, setBusy] = useState<'upload' | 'watermark' | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  const upload = async () => {
-    setUploading(true);
-    setUploadError(null);
+  const run = async (kind: 'upload' | 'watermark', action: () => Promise<void>) => {
+    setBusy(kind);
+    setError(null);
 
     try {
-      await onUploadFile(photo);
+      await action();
     } catch (e) {
-      setUploadError((e as Error).message);
+      setError((e as Error).message);
     } finally {
-      setUploading(false);
+      setBusy(null);
     }
   };
+
+  const uploaded = photo.status === 'uploaded';
+  const versions = photo.watermark ? 6 : 1;
 
   return (
     <>
       <div className='flex items-center gap-2'>
-        <span className='min-w-0 flex-1 truncate font-code t-label font-medium'>{photo.file}</span>
-        <StatusBadge status={photo.status} />
+        <span className='min-w-0 flex-1 truncate font-code t-label font-medium text-foreground'>{photo.file}</span>
+        {position && (
+          <span className='font-code t-small text-smoke'>
+            {position.index + 1} de {position.total}
+          </span>
+        )}
+        <button
+          type='button'
+          onClick={onCloseSelection}
+          aria-label='Cerrar'
+          title='Quitar la selección'
+          className='text-ash transition-colors hover:text-foreground'
+        >
+          <LuX className='size-4' />
+        </button>
       </div>
-      <div className='aspect-[4/3] w-full overflow-hidden rounded-md bg-raised'>
+      <div className='relative h-[14.375rem] w-full shrink-0 overflow-hidden rounded-md bg-raised'>
         {photo.previewUrl ? (
           <img src={photo.previewUrl} alt={photo.description} draggable={false} className='size-full object-cover' />
         ) : (
@@ -141,28 +181,10 @@ const PhotoInspector = ({
             Todavía no está en Cloudinary
           </div>
         )}
+        <div className='absolute bottom-2.5 left-2.5'>
+          <StatusBadge status={photo.status} changed={photo.changed} />
+        </div>
       </div>
-      <div className='flex gap-2'>
-        {photo.status === 'uploaded' ? (
-          <>
-            <Button color='primary' variant='outlined' size='small' onClick={() => onOpenVersions(photo)}>
-              <LuLayers /> Ver versiones
-            </Button>
-            <Button color='primary' variant='text' size='small' isLoading={uploading} onClick={() => void upload()}>
-              <LuFileUp /> Reemplazar archivo
-            </Button>
-          </>
-        ) : (
-          <Button color='primary' size='small' isLoading={uploading} onClick={() => void upload()}>
-            <LuFileUp /> Subir archivo
-          </Button>
-        )}
-      </div>
-      {uploadError && (
-        <Typography variant='small' className='text-alert-500'>
-          {uploadError}
-        </Typography>
-      )}
       <PhotoPlace photo={photo} library={library} viewed={viewed} onLibrary={onLibrary} />
       <Section title='Datos para el sitio'>
         <EditForm
@@ -171,18 +193,16 @@ const PhotoInspector = ({
             description: photo.description,
             region: photo.region ?? '',
             altitude: photo.altitude ?? '',
-            watermark: photo.watermark,
             provisional: photo.provisional,
           }}
           onSubmit={patch => onSave({ type: 'photo', id: photo._id, patch })}
         >
           <Input.Controller name='title' label='Título' rules={required} />
-          <Textarea.Controller name='description' label='Descripción (texto alternativo)' rows={3} rules={required} />
+          <Textarea.Controller name='description' label='Descripción (alt)' rows={3} rules={required} />
           <div className='grid grid-cols-[1fr_7rem] gap-3'>
             <Input.Controller name='region' label='Lugar' placeholder='Puerto Nariño, Amazonas' />
             <Input.Controller name='altitude' label='Altitud' placeholder='80m' />
           </div>
-          <Switch.Controller name='watermark' label='Con marca de agua' color='accent' size='small' />
           <Switch.Controller name='provisional' label='Foto provisional' color='accent' size='small' />
         </EditForm>
       </Section>
@@ -191,16 +211,74 @@ const PhotoInspector = ({
         empty='Sin datos de cámara en Sanity.'
       />
       <Section title='Cloudinary'>
-        <div className='flex flex-col gap-2'>
-          <Fact label='Original' value='autenticado · sin URL pública' />
-          <Fact label='Tamaño' value={`${photo.width} × ${photo.height}`} />
-          <Fact label='Versiones' value={photo.watermark ? 'con marca (lina_tiny … lina_view)' : 'solo lina_page'} />
-        </div>
-        <Typography variant='small' className='flex items-center gap-1.5 text-smoke'>
-          <LuLock className='size-3' /> Si cambias la marca de agua, hay que volver a generar las versiones de la foto.
-        </Typography>
+        <Row icon={LuLock} label='Original'>
+          <span className='font-code t-small text-foreground'>
+            {uploaded ? 'autenticado · sin URL pública' : 'sin archivo'}
+          </span>
+        </Row>
+        <Row icon={LuLayers} label='Versiones'>
+          <span
+            className={cn(
+              'font-code t-small',
+              !uploaded ? 'text-smoke' : photo.changed ? 'text-gold' : 'text-foreground',
+            )}
+          >
+            {!uploaded
+              ? 'sin generar'
+              : photo.changed
+                ? 'por regenerar'
+                : photo.watermark
+                  ? `${versions} con marca`
+                  : 'solo lina_page'}
+          </span>
+        </Row>
+        <Row icon={LuDroplet} label='Marca de agua'>
+          <Segmented
+            label='Marca de agua'
+            options={[
+              ['on', 'Con marca'],
+              ['off', 'Sin marca'],
+            ]}
+            value={photo.watermark ? 'on' : 'off'}
+            disabled={busy === 'watermark'}
+            onChange={value =>
+              void run('watermark', () =>
+                onSave({ type: 'photo', id: photo._id, patch: { watermark: value === 'on' } }),
+              )
+            }
+          />
+        </Row>
+        <span className='t-small text-smoke'>
+          Si la cambias, la foto queda en “Cambió” hasta regenerar sus versiones.
+        </span>
       </Section>
-      <div className='mt-auto border-t border-border pt-4'>
+      {uploaded ? (
+        <Button
+          color='primary'
+          variant='outlined'
+          size='small'
+          className='w-full'
+          onClick={() => onOpenVersions(photo)}
+        >
+          <LuLayers /> Ver versiones
+        </Button>
+      ) : (
+        <Button
+          color='primary'
+          size='small'
+          className='w-full'
+          isLoading={busy === 'upload'}
+          onClick={() => void run('upload', () => onUploadFile(photo))}
+        >
+          <LuFileUp /> Subir archivo
+        </Button>
+      )}
+      {error && (
+        <Typography variant='small' className='text-alert-500'>
+          {error}
+        </Typography>
+      )}
+      <div className='border-t border-border pt-3.5'>
         <Button color='alert' variant='text' size='small' onClick={() => onDelete(photo)}>
           <LuTrash2 /> Eliminar foto
         </Button>
@@ -289,6 +367,8 @@ type Props = {
   project: Project | null;
   category: Category | null;
   onSave: Save;
+  position: Position;
+  onCloseSelection: () => void;
 } & PhotoActions;
 
 /**
@@ -306,6 +386,8 @@ export const Inspector = ({
   onUploadFile,
   onDelete,
   onLibrary,
+  position,
+  onCloseSelection,
 }: Props) => {
   const content = photo ? (
     <PhotoInspector
@@ -318,6 +400,8 @@ export const Inspector = ({
       onDelete={onDelete}
       onLibrary={onLibrary}
       viewed={project}
+      position={position}
+      onCloseSelection={onCloseSelection}
     />
   ) : project ? (
     <ProjectInspector key={project._id} project={project} library={library} onSave={onSave} />
@@ -332,7 +416,7 @@ export const Inspector = ({
   return (
     <aside
       aria-label='Detalles'
-      className='flex w-[22rem] shrink-0 flex-col gap-5 overflow-y-auto border-l border-border bg-background-paper p-5'
+      className='flex w-[21.25rem] shrink-0 flex-col gap-4 overflow-y-auto border-l border-border bg-background-paper px-5 pt-4 pb-5'
     >
       {content}
     </aside>

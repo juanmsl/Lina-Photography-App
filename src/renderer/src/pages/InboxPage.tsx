@@ -1,12 +1,14 @@
-import { Button, Input, Select, Switch, Textarea, Typography } from 'polpo/components';
+import { Button, Input, Select, Textarea, Typography } from 'polpo/components';
 import { cn } from 'polpo/helpers';
-import { useEffect, useState, type DragEvent } from 'react';
-import { LuCheck, LuCloudUpload, LuTrash2 } from 'react-icons/lu';
+import { useEffect, useState, type DragEvent, type ReactNode } from 'react';
+import { LuCheck, LuCloudUpload, LuPlus, LuTrash2 } from 'react-icons/lu';
 
 import { api } from '../api';
+import { NewProjectDialog } from '../components/NewProjectDialog';
 import { ShotFacts } from '../components/ShotFacts';
+import { Pill } from '../components/StatusBadge';
 
-import type { InboxItem, InboxPatch, Library } from '../../../shared/api';
+import type { InboxItem, InboxPatch, Library, NewProject } from '../../../shared/api';
 
 type Props = {
   inbox: Array<InboxItem>;
@@ -16,6 +18,45 @@ type Props = {
 };
 
 const NO_PROJECT = 'Sin proyecto (ubicar después)';
+const NEW_PREFIX = 'Nuevo: ';
+
+/** A checkbox of "Al guardar" (Figma 03): gold box, label and a muted hint under it. */
+const Option = ({
+  label,
+  hint,
+  value,
+  setValue,
+  disabled,
+}: {
+  label: string;
+  hint: ReactNode;
+  value: boolean;
+  setValue?: (value: boolean) => void;
+  disabled?: boolean;
+}) => (
+  <button
+    type='button'
+    role='checkbox'
+    aria-checked={value}
+    disabled={disabled || !setValue}
+    onClick={() => setValue?.(!value)}
+    className='flex items-start gap-2.5 text-left disabled:cursor-default'
+  >
+    <span
+      className={cn(
+        'mt-px flex size-[1.125rem] shrink-0 items-center justify-center rounded-[0.3125rem] border-[1.5px] transition-colors',
+        value ? 'border-gold bg-gold text-ink' : 'border-ash',
+        disabled && 'opacity-60',
+      )}
+    >
+      {value && <LuCheck className='size-3' strokeWidth={3} />}
+    </span>
+    <span className='flex flex-col gap-0.5'>
+      <span className='t-label text-foreground'>{label}</span>
+      <span className='t-small text-smoke'>{hint}</span>
+    </span>
+  </button>
+);
 
 const formatMb = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} MB`;
 
@@ -59,14 +100,6 @@ const ItemEditor = ({ item, onChange }: { item: InboxItem; onChange: (patch: Inb
         setValue={setRegion}
         onBlur={() => void onChange({ region })}
       />
-      <Switch
-        name='watermark'
-        label='Con marca de agua'
-        color='accent'
-        size='small'
-        value={item.watermark}
-        setValue={watermark => void onChange({ watermark })}
-      />
       <ShotFacts shot={item.shot ?? {}} empty='El archivo no trae datos de cámara (EXIF).' />
     </div>
   );
@@ -76,8 +109,13 @@ const ItemEditor = ({ item, onChange }: { item: InboxItem; onChange: (patch: Inb
 export const InboxPage = ({ inbox, setInbox, library, setLibrary }: Props) => {
   const [selected, setSelected] = useState<Array<string>>([]);
   const [focused, setFocused] = useState<string | null>(null);
+  const [category, setCategory] = useState<string | null>(null);
   const [project, setProject] = useState<string | null>(null);
-  const [busy, setBusy] = useState<'import' | 'upload' | null>(null);
+  // A project to create with the first photo that uploads ("+ Crear proyecto en …").
+  const [newProject, setNewProject] = useState<NewProject | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [toCloudinary, setToCloudinary] = useState(true);
+  const [busy, setBusy] = useState<'import' | 'upload' | 'assign' | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
 
@@ -86,23 +124,48 @@ export const InboxPage = ({ inbox, setInbox, library, setLibrary }: Props) => {
     setSelected(list => list.filter(id => inbox.some(i => i.id === id)));
   }, [inbox]);
 
+  const categoryOf = library.categories.find(c => c.label === category) ?? null;
+  const inCategory = library.projects.filter(p => p.categoryId === categoryOf?._id);
   const projectOptions = [
     NO_PROJECT,
-    ...library.projects.map(p => `${library.categories.find(c => c._id === p.categoryId)?.label ?? '—'} · ${p.title}`),
+    ...inCategory.map(p => p.title),
+    ...(newProject && newProject.categoryId === categoryOf?._id ? [`${NEW_PREFIX}${newProject.title}`] : []),
   ];
-  const projectIdOf = (label: string | null) =>
-    label && label !== NO_PROJECT ? (library.projects[projectOptions.indexOf(label) - 1]?._id ?? null) : null;
+  const isNew = Boolean(project?.startsWith(NEW_PREFIX));
+  const projectId = project && !isNew ? (inCategory.find(p => p.title === project)?._id ?? null) : null;
+  const labelOf = (id: string | null | undefined) => {
+    const p = library.projects.find(x => x._id === id);
+
+    return p ? `${library.categories.find(c => c._id === p.categoryId)?.label ?? '—'} · ${p.title}` : null;
+  };
 
   const focusedItem = inbox.find(i => i.id === focused) ?? null;
   const chosen = inbox.filter(i => selected.includes(i.id));
   const incomplete = chosen.filter(i => !i.title.trim() || !i.description.trim());
+  const withoutMark = chosen.length > 0 && chosen.every(i => !i.watermark);
+  const ready = chosen.length > 0 && project !== null;
+
+  // Selecting a photo assigned with "Solo asignar" brings its place back.
+  const showPlaceOf = (item: InboxItem) => {
+    const assigned = library.projects.find(p => p._id === item.projectId);
+
+    if (!assigned) return;
+
+    setCategory(library.categories.find(c => c._id === assigned.categoryId)?.label ?? null);
+    setProject(assigned.title);
+  };
 
   const toggle = (id: string) => {
+    const item = inbox.find(i => i.id === id);
+
     setFocused(id);
+
+    if (item && !selected.includes(id) && selected.length === 0) showPlaceOf(item);
+
     setSelected(list => (list.includes(id) ? list.filter(x => x !== id) : [...list, id]));
   };
 
-  const run = async (kind: 'import' | 'upload', task: () => Promise<void>) => {
+  const run = async (kind: 'import' | 'upload' | 'assign', task: () => Promise<void>) => {
     setBusy(kind);
     setMessage(null);
 
@@ -132,13 +195,38 @@ export const InboxPage = ({ inbox, setInbox, library, setLibrary }: Props) => {
 
   const upload = () =>
     run('upload', async () => {
-      const result = await api.uploadInbox(selected, projectIdOf(project));
+      const result = await api.uploadInbox(selected, projectId, isNew ? newProject : null);
 
       setInbox(result.inbox);
       setLibrary(result.library);
+
+      if (isNew && !result.inbox.some(i => selected.includes(i.id))) {
+        setNewProject(null);
+        setProject(null);
+      }
+    });
+
+  // Remembers the place on each photo, on this computer only: nothing goes to Sanity until it uploads.
+  const assign = () =>
+    run('assign', async () => {
+      let next = inbox;
+
+      for (const id of selected) next = await api.updateInboxItem(id, { projectId });
+
+      setInbox(next);
+      setMessage(null);
     });
 
   const save = async (id: string, patch: InboxPatch) => setInbox(await api.updateInboxItem(id, patch));
+
+  const setWatermark = (watermark: boolean) =>
+    run('assign', async () => {
+      let next = inbox;
+
+      for (const id of selected) next = await api.updateInboxItem(id, { watermark });
+
+      setInbox(next);
+    });
 
   return (
     <div className='flex min-h-0 flex-1'>
@@ -160,13 +248,12 @@ export const InboxPage = ({ inbox, setInbox, library, setLibrary }: Props) => {
           </Typography>
         </div>
         <Typography variant='label' noPadding className='text-ash'>
-          Ponle nombre, título y descripción a cada foto, elige su proyecto y súbela: se crean sus versiones en
-          Cloudinary y la foto en Sanity.
+          Asigna cada foto a una categoría y a un proyecto. Al subirla se crean sus versiones en Cloudinary.
         </Typography>
         <div
           className={cn(
-            'flex items-center gap-4 rounded-xl border-[1.5px] border-dashed p-5 transition-colors',
-            dragging ? 'border-gold bg-raised' : 'border-border bg-background-paper/60',
+            'flex items-center gap-4 rounded-[0.625rem] border-[1.5px] border-dashed px-5 py-4 transition-colors',
+            dragging ? 'border-gold bg-raised' : 'border-border bg-background-paper',
           )}
         >
           <span className='rounded-full bg-raised p-2.5 text-gold'>
@@ -177,7 +264,7 @@ export const InboxPage = ({ inbox, setInbox, library, setLibrary }: Props) => {
               Suelta aquí las fotos de Lina
             </Typography>
             <Typography variant='small' noPadding className='text-smoke'>
-              JPG o PNG. La app hace una copia web: JPEG de máximo 3000 px y menos de 10 MB.
+              JPG o PNG · se hace una copia web (JPEG de máximo 3000 px) y queda sin subir hasta que la asignes
             </Typography>
           </div>
           <Button
@@ -199,6 +286,7 @@ export const InboxPage = ({ inbox, setInbox, library, setLibrary }: Props) => {
           <div className='grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-x-5 gap-y-6'>
             {inbox.map(item => {
               const isSelected = selected.includes(item.id);
+              const place = labelOf(item.projectId);
 
               return (
                 <button
@@ -206,43 +294,40 @@ export const InboxPage = ({ inbox, setInbox, library, setLibrary }: Props) => {
                   type='button'
                   onClick={() => toggle(item.id)}
                   aria-pressed={isSelected}
+                  title={item.title || item.sourceName}
                   className='group flex min-w-0 flex-col gap-2 text-left'
                 >
                   <div
                     className={cn(
-                      'relative aspect-[4/5] w-full overflow-hidden rounded-md bg-raised outline-2 -outline-offset-2',
-                      isSelected ? 'outline-gold' : 'outline-transparent group-hover:outline-graphite',
+                      'relative h-50 w-full overflow-hidden rounded-md border-2 bg-raised transition-colors',
+                      isSelected ? 'border-gold' : 'border-transparent group-hover:border-graphite',
                     )}
                   >
                     <img src={item.thumb} alt='' draggable={false} className='size-full object-cover' />
                     <span
                       className={cn(
-                        'absolute top-2.5 left-2.5 flex size-5 items-center justify-center rounded border-[1.5px]',
-                        isSelected ? 'border-gold bg-gold text-ink' : 'border-bone/70 bg-ink/40',
+                        'absolute top-2 left-2 flex size-5 items-center justify-center rounded-[0.3125rem] border-[1.5px]',
+                        isSelected ? 'border-gold bg-gold text-ink' : 'border-bone bg-ink/40',
                       )}
                     >
                       {isSelected && <LuCheck className='size-3.5' strokeWidth={3} />}
                     </span>
-                    <span
-                      className={cn(
-                        'absolute bottom-2.5 left-2.5 rounded-full border bg-ink/80 px-2 py-0.5 font-code text-[0.6875rem]',
-                        item.error ? 'border-coral/50 text-coral' : 'border-graphite text-ash',
+                    <div className='absolute bottom-2 left-2'>
+                      {item.error ? (
+                        <Pill tone='alert'>Error al subir</Pill>
+                      ) : item.title && item.description ? (
+                        <Pill tone='muted'>Sin subir</Pill>
+                      ) : (
+                        <Pill tone='changed'>Faltan datos</Pill>
                       )}
-                    >
-                      {item.error
-                        ? 'Error al subir'
-                        : item.title && item.description
-                          ? 'Lista para subir'
-                          : 'Faltan datos'}
-                    </span>
+                    </div>
                   </div>
-                  <div className='flex min-w-0 flex-col gap-0.5'>
-                    <span className='truncate t-label font-medium text-foreground'>
-                      {item.title || item.sourceName}
+                  <div className='flex min-w-0 flex-col gap-0.5 font-code'>
+                    <span className='truncate t-caption font-medium text-foreground'>{item.file}</span>
+                    <span className='truncate t-small text-smoke'>
+                      {item.width} × {item.height} · {formatMb(item.bytes)}
                     </span>
-                    <span className='truncate font-code t-small text-smoke'>
-                      {item.file} · {item.width} × {item.height} · {formatMb(item.bytes)}
-                    </span>
+                    {place && <span className='truncate t-small text-gold'>→ {place}</span>}
                   </div>
                 </button>
               );
@@ -261,70 +346,159 @@ export const InboxPage = ({ inbox, setInbox, library, setLibrary }: Props) => {
       </main>
       <aside
         aria-label='Asignar'
-        className='flex w-[22rem] shrink-0 flex-col gap-5 overflow-y-auto border-l border-border bg-background-paper p-5'
+        className='flex w-[21.25rem] shrink-0 flex-col gap-4 overflow-y-auto border-l border-border bg-background-paper px-5 pt-4 pb-5'
       >
         <div className='flex items-baseline gap-2'>
           <Typography variant='header3' noPadding className='font-title font-extrabold'>
             Asignar
           </Typography>
-          <Typography variant='header4' noPadding className='font-serif text-[1.25rem] text-ash italic'>
+          <span className='font-serif text-[1.25rem] text-ash italic'>
             {chosen.length === 1 ? '1 foto' : `${chosen.length} fotos`}
-          </Typography>
+          </span>
         </div>
-        {focusedItem && selected.includes(focusedItem.id) ? (
-          <>
+        {chosen.length > 0 ? (
+          <div className='flex flex-wrap gap-2'>
+            {chosen.map(item => (
+              <button
+                key={item.id}
+                type='button'
+                onClick={() => setFocused(item.id)}
+                aria-pressed={item.id === focused}
+                title={`Editar ${item.file}`}
+                className={cn(
+                  'size-16 overflow-hidden rounded-md border-2 transition-colors',
+                  item.id === focused ? 'border-gold' : 'border-transparent hover:border-graphite',
+                )}
+              >
+                <img src={item.thumb} alt={item.file} draggable={false} className='size-full object-cover' />
+              </button>
+            ))}
+          </div>
+        ) : (
+          <Typography variant='label' noPadding className='text-smoke'>
+            Elige una o varias fotos.
+          </Typography>
+        )}
+        <section className='flex flex-col gap-2.5'>
+          <span className='eyebrow'>Ubicación</span>
+          <Select
+            name='inbox-category'
+            label='Categoría'
+            placeholder='Elige una categoría'
+            options={library.categories.map(c => c.label)}
+            value={category}
+            setValue={value => {
+              setCategory(value as string | null);
+              setProject(null);
+            }}
+          />
+          <Select
+            name='inbox-project'
+            label='Proyecto'
+            placeholder={categoryOf ? 'Elige un proyecto' : 'Elige primero la categoría'}
+            options={categoryOf ? projectOptions : [NO_PROJECT]}
+            value={project}
+            setValue={value => setProject(value as string | null)}
+          />
+          {categoryOf && (
+            <button
+              type='button'
+              onClick={() => setCreating(true)}
+              className='flex items-center gap-1.5 self-start t-caption text-gold transition-colors hover:text-bone'
+            >
+              <LuPlus className='size-3.5' /> Crear proyecto en {categoryOf.label}
+            </button>
+          )}
+        </section>
+        <section className='flex flex-col gap-3'>
+          <span className='eyebrow'>Al guardar</span>
+          <Option
+            label='Subir a Cloudinary'
+            hint={
+              withoutMark ? 'Original autenticado + lina_page' : 'Original autenticado + 6 versiones con marca de agua'
+            }
+            value={toCloudinary}
+            setValue={setToCloudinary}
+          />
+          <Option
+            label='Añadir al final del proyecto'
+            hint='Dos por fila · podrás reordenarlas después'
+            value
+            disabled
+          />
+          <Option
+            label='Sin marca de agua'
+            hint='Solo para retratos de Lina (lina_page)'
+            value={withoutMark}
+            setValue={value => void setWatermark(!value)}
+            disabled={chosen.length === 0 || busy !== null}
+          />
+        </section>
+        {focusedItem && selected.includes(focusedItem.id) && (
+          <section className='flex flex-col gap-2.5'>
+            <span className='eyebrow'>Datos para el sitio · {focusedItem.file}</span>
             {focusedItem.error && (
               <Typography variant='small' className='rounded-md border border-coral/40 p-2.5 text-coral'>
                 {focusedItem.error}
               </Typography>
             )}
             <ItemEditor key={focusedItem.id} item={focusedItem} onChange={patch => save(focusedItem.id, patch)} />
-          </>
-        ) : (
-          <Typography variant='label' className='text-smoke'>
-            Elige una o varias fotos. La última que elijas se edita aquí.
-          </Typography>
+          </section>
         )}
-        <div className='flex flex-col gap-3 border-t border-border pt-5'>
-          <span className='eyebrow'>Ubicación</span>
-          <Select
-            name='project'
-            label='Proyecto'
-            placeholder='Elige un proyecto'
-            options={projectOptions}
-            value={project}
-            setValue={value => setProject(value as string | null)}
-          />
-          <Typography variant='small' noPadding className='text-smoke'>
-            Se agregan al final de la galería del proyecto, dos por fila. Si el proyecto no tiene portada, la primera
-            foto lo será.
-          </Typography>
-        </div>
         <div className='flex-1' />
-        {incomplete.length > 0 && (
-          <Typography variant='small' className='text-gold'>
-            Falta título o descripción en {incomplete.length === 1 ? '1 foto' : `${incomplete.length} fotos`}.
-          </Typography>
-        )}
-        <Button
-          color='primary'
-          fullWidth
-          disabled={chosen.length === 0 || incomplete.length > 0 || !project}
-          isLoading={busy === 'upload'}
-          onClick={() => void upload()}
-        >
-          <LuCloudUpload /> {chosen.length > 1 ? `Asignar y subir ${chosen.length}` : 'Asignar y subir'}
-        </Button>
-        <Button
-          variant='text'
-          color='alert'
-          size='small'
-          disabled={chosen.length === 0 || busy !== null}
-          onClick={() => void api.removeInboxItems(selected).then(setInbox)}
-        >
-          <LuTrash2 /> Quitar de la lista
-        </Button>
+        <div className='sticky -bottom-5 -mx-5 flex flex-col gap-2.5 border-t border-border bg-background-paper px-5 pt-3 pb-5'>
+          {toCloudinary && incomplete.length > 0 && (
+            <Typography variant='small' noPadding className='text-gold'>
+              Falta título o descripción en {incomplete.length === 1 ? '1 foto' : `${incomplete.length} fotos`}.
+            </Typography>
+          )}
+          {toCloudinary && (
+            <Button
+              color='accent'
+              fullWidth
+              disabled={!ready || incomplete.length > 0 || busy !== null}
+              isLoading={busy === 'upload'}
+              onClick={() => void upload()}
+            >
+              <LuCloudUpload /> {chosen.length > 1 ? `Asignar y subir ${chosen.length}` : 'Asignar y subir'}
+            </Button>
+          )}
+          <Button
+            color='primary'
+            variant='outlined'
+            fullWidth
+            disabled={!ready || isNew || busy !== null}
+            isLoading={busy === 'assign'}
+            title={isNew ? 'Un proyecto nuevo se crea al subir su primera foto' : undefined}
+            onClick={() => void assign()}
+          >
+            Solo asignar
+          </Button>
+          <Button
+            variant='text'
+            color='alert'
+            size='small'
+            disabled={chosen.length === 0 || busy !== null}
+            onClick={() => void api.removeInboxItems(selected).then(setInbox)}
+          >
+            <LuTrash2 /> Quitar de la lista
+          </Button>
+        </div>
       </aside>
+      {creating && (
+        <NewProjectDialog
+          library={library}
+          categoryId={categoryOf?._id ?? null}
+          photos={null}
+          onClose={() => setCreating(false)}
+          onSubmit={async next => {
+            setNewProject(next);
+            setCategory(library.categories.find(c => c._id === next.categoryId)?.label ?? null);
+            setProject(`${NEW_PREFIX}${next.title.trim()}`);
+            setCreating(false);
+          }}
+        />
+      )}
     </div>
   );
 };

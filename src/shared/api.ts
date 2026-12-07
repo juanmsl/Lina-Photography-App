@@ -45,6 +45,14 @@ export type Check = { label: string; ok: boolean; detail: string };
 
 export type CheckResult = { ok: boolean; checks: Array<Check> };
 
+/** Cloudinary's plan usage: credits this cycle (when the plan has a limit), files and derived versions stored. */
+export type PlanUsage = { credits: { used: number; limit: number } | null; resources: number; derived: number };
+
+/** A new project: it starts with these photos (Sanity photo IDs, the first is the cover) in its gallery. */
+export type NewProject = { categoryId: string; title: string; subtitle: string; summary: string };
+
+export type NewCategory = { label: string; title: string; voice: string; intro?: string };
+
 /** Degrees and minutes with their hemisphere (N/S, O/E), as stored in Sanity. */
 export type Coordinate = { degrees: number; minutes: number; hemisphere: string };
 
@@ -74,6 +82,8 @@ export type Photo = {
   provisional: boolean;
   /** Whether the original is in Cloudinary (lina/photos/<name>). */
   status: PhotoStatus;
+  /** Whether its watermark choice changed after its versions were made (they need regenerating). */
+  changed: boolean;
   /** Signed URLs for the grid and the inspector, or null when the photo is not in Cloudinary. */
   thumbUrl: string | null;
   previewUrl: string | null;
@@ -174,13 +184,15 @@ export type InboxItem = {
   description: string;
   region: string;
   watermark: boolean;
+  /** Project chosen with "Solo asignar", used when it uploads (nothing is written to Sanity before that). */
+  projectId?: string | null;
   /** Shot data read from the original file's EXIF on import (the web copy has none). */
   shot?: ShotData;
   /** Last upload error, if any. */
   error?: string;
 };
 
-export type InboxPatch = Partial<Pick<InboxItem, 'title' | 'description' | 'region' | 'watermark'>> & {
+export type InboxPatch = Partial<Pick<InboxItem, 'title' | 'description' | 'region' | 'watermark' | 'projectId'>> & {
   /** New file name without extension; it is turned into kebab-case and made unique. */
   name?: string;
 };
@@ -211,6 +223,12 @@ export type ReveladoApi = {
   forgetCloudinary: () => Promise<SettingsView>;
   checkCloudinary: () => Promise<CheckResult>;
   checkSanity: () => Promise<CheckResult>;
+  /** Cloudinary's plan usage, or null when Cloudinary is not configured. */
+  getUsage: () => Promise<PlanUsage | null>;
+  /** Creates a project with its cover and first gallery photos (Sanity photo IDs, the first is the cover). */
+  createProject: (project: NewProject, photoIds: Array<string>) => Promise<Library>;
+  /** Creates a category at the end of the list. */
+  createCategory: (category: NewCategory) => Promise<Library>;
   loadLibrary: () => Promise<Library>;
   /** Saves the change in Sanity and returns the library read again. */
   edit: (target: EditTarget) => Promise<Library>;
@@ -226,7 +244,12 @@ export type ReveladoApi = {
   updateInboxItem: (id: string, patch: InboxPatch) => Promise<Array<InboxItem>>;
   removeInboxItems: (ids: Array<string>) => Promise<Array<InboxItem>>;
   /** Uploads inbox photos to Cloudinary, creates them in Sanity and adds them to a project (or none). */
-  uploadInbox: (ids: Array<string>, projectId: string | null) => Promise<{ inbox: Array<InboxItem>; library: Library }>;
+  uploadInbox: (
+    ids: Array<string>,
+    projectId: string | null,
+    /** A project to create with the first photo that uploads as its cover (when `projectId` is null). */
+    newProject?: NewProject | null,
+  ) => Promise<{ inbox: Array<InboxItem>; library: Library }>;
   /** Uploads a file for a photo that already exists in Sanity (first upload or replacement). */
   uploadFileFor: (photoId: string) => Promise<Library | null>;
   /**
@@ -263,6 +286,9 @@ export const CHANNELS = {
   forgetCloudinary: 'settings:forget-cloudinary',
   checkCloudinary: 'check:cloudinary',
   checkSanity: 'check:sanity',
+  getUsage: 'cloudinary:usage',
+  createProject: 'project:create',
+  createCategory: 'category:create',
   loadLibrary: 'library:load',
   edit: 'library:edit',
   openExternal: 'shell:open-external',

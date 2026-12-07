@@ -102,7 +102,7 @@ export const GalleryOrder = ({ project, library, onLibrary, onClose }: Props) =>
             <span className='absolute top-2.5 left-2.5 z-10 flex items-center gap-1 rounded-full bg-ink/80 px-2 py-0.5 font-code text-[0.625rem] text-bone'>
               <LuGripVertical className='size-3' /> {i + 1} · fila {rowOf[i]}
             </span>
-            <PhotoCard photo={photo} selected={false} onSelect={() => undefined} />
+            <PhotoCard photo={photo} checked={false} focused={false} onSelect={() => undefined} />
           </div>
         ))}
         <div

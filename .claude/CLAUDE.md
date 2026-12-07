@@ -83,6 +83,18 @@ Electron + electron-vite, React 19, TypeScript, Polpo UI, Tailwind v4. Node 24 a
   - Photos in "03 · Sin organizar" are not deleted with this flow: "Quitar de la lista" already removes the local
     copy.
   - Ask Juan before deleting a real photo while testing.
+- Matching Figma (`fix/match-figma`, 2026-12-07): every screen follows the Figma frames. Kept on purpose beyond
+  Figma: Publicar and Recargar in the title bar, "Sin proyecto" in the sidebar, and Lugar, Altitud, Provisional,
+  Datos de toma and "Guardar en Sanity" in the photo inspector.
+- "Cambió": a photo whose watermark choice changed after its versions were made. Kept on this computer only
+  (settings.json `changed`, photo IDs), set when the inspector's Con/Sin marca changes, cleared when the photo is
+  regenerated or gets a new file. Not shared with the site.
+- Multi-select in 01: checkbox or ⌘/⇧-click. The bar's "Subir N a Cloudinary" asks for the file of each photo
+  without one and regenerates the "Cambió" ones, after a confirmation (it spends credits).
+- New projects and categories are created from the app (project-<slug>, category-<key>, at the end of the order).
+  The site's build fails on a project without cover, so a project is only created with a photo: from the library it
+  asks for the cover; from 03 it is created when its first photo uploads. "Solo asignar" in 03 only remembers the
+  project on the inbox item (inbox.json): nothing is written to Sanity before uploading.
 - Packaging: every package is a devDependency and main/preload bundle their deps, so the app ships no node_modules.
 - Look: Cuarto oscuro (dark only). Sizes in the UI use the `t-*` utilities, not `text-<size>`, because Polpo's `cn`
   drops `text-<size>` next to a text color. Buttons use `color='primary'` (bone): Polpo's default gray is invisible

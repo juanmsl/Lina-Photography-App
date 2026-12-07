@@ -5,6 +5,8 @@ import { LuCheck, LuCircleAlert, LuLoaderCircle, LuX } from 'react-icons/lu';
 
 import { api } from '../api';
 
+import { Pill } from './StatusBadge';
+
 import type { Progress } from '../../../shared/api';
 
 const TITLES: Record<Progress['task'], string> = {
@@ -51,6 +53,7 @@ export const ProgressPanel = () => {
   if (entries.length === 0) return null;
 
   const task = entries.at(-1)!.task;
+  const done = entries.filter(e => e.stage !== 'running').length;
 
   return (
     <div
@@ -68,6 +71,11 @@ export const ProgressPanel = () => {
         <Typography variant='label' noPadding className='flex-1 font-semibold'>
           {TITLES[task]}
         </Typography>
+        {entries.length > 1 && (
+          <span className='font-code t-small text-smoke'>
+            {done} de {entries.length}
+          </span>
+        )}
         {!running && (
           <button
             type='button'
@@ -79,19 +87,28 @@ export const ProgressPanel = () => {
           </button>
         )}
       </div>
+      <div className='mx-4 mb-3 h-1 overflow-hidden rounded-sm bg-graphite'>
+        <div
+          className='h-full rounded-sm bg-prussian transition-[width]'
+          style={{ width: `${(running ? done / entries.length : 1) * 100}%` }}
+        />
+      </div>
       <ul className='flex max-h-64 flex-col overflow-y-auto border-t border-border'>
         {entries.map(entry => (
           <li
             key={`${entry.task}:${entry.id ?? ''}`}
-            className='flex items-start gap-2 border-b border-border/60 px-4 py-2.5 last:border-0'
+            className='flex items-center gap-3 border-b border-border/60 px-4 py-2.5 last:border-0'
           >
-            <span
-              className={cn(
-                'mt-1.5 size-1.5 shrink-0 rounded-full',
-                entry.stage === 'running' ? 'bg-prussian' : entry.stage === 'done' ? 'bg-moss' : 'bg-coral',
-              )}
-            />
-            <span className={cn('t-small', entry.stage === 'error' ? 'text-coral' : 'text-ash')}>{entry.message}</span>
+            <span className={cn('min-w-0 flex-1 t-small', entry.stage === 'error' ? 'text-coral' : 'text-ash')}>
+              {entry.message}
+            </span>
+            {entry.stage === 'running' ? (
+              <Pill tone='busy'>En curso</Pill>
+            ) : entry.stage === 'done' ? (
+              <Pill tone='ok'>Lista</Pill>
+            ) : (
+              <Pill tone='alert'>Error</Pill>
+            )}
           </li>
         ))}
       </ul>
