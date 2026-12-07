@@ -73,9 +73,23 @@
   --text-header1--letter-spacing: -0.02em;
   --text-header3: 1.25rem;
   --text-header4: 0.9375rem;
-  --text-body: 0.875rem;
-  --t-label: 0.8125rem;
-  --t-small: 0.75rem;
+  /* Figma: 13px body and field values, 13px labels, 11px captions (rem = 16px, see below) */
+  --text-body: 0.8125rem;
+  --text-label: 0.8125rem;
+  --text-small: 0.6875rem;
+}
+
+/*
+ * Polpo sizes the root with --text-body, which would make 1rem = 13px. The
+ * sizes in this app follow the Figma file in 16px rems, so the root stays at
+ * 16px and only the body text is 13px.
+ */
+html:root {
+  font-size: 16px;
+}
+
+body {
+  font-size: var(--text-body);
 }
 
 html,
@@ -117,6 +131,11 @@ textarea {
  */
 @utility t-small {
   font-size: var(--text-small);
+}
+
+/* Geist Mono file names and Figma's 12px secondary text. */
+@utility t-caption {
+  font-size: 0.75rem;
 }
 
 @utility t-label {

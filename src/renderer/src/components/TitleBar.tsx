@@ -1,5 +1,6 @@
 import { Button, Input, Typography } from 'polpo/components';
 import { cn } from 'polpo/helpers';
+import { useEffect, useRef } from 'react';
 import { LuGlobe, LuPlus, LuRefreshCw, LuSearch, LuSettings } from 'react-icons/lu';
 
 import type { SettingsView } from '../../../shared/api';
@@ -35,6 +36,21 @@ export const TitleBar = ({
   isPublishing,
 }: Props) => {
   const connected = Boolean(settings?.cloudinary.saved && settings.sanity.projectId);
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  // ⌘K focuses the search, as the hint in the field says.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.metaKey && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        searchRef.current?.focus();
+      }
+    };
+
+    window.addEventListener('keydown', onKey);
+
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   return (
     <header className='app-drag flex h-12 shrink-0 items-center gap-4 border-b border-border bg-background-paper pr-4 pl-24'>
@@ -47,21 +63,27 @@ export const TitleBar = ({
         </Typography>
       </div>
       <div className='flex-1' />
-      <div className='app-no-drag title-search w-80'>
+      <div className='app-no-drag title-search relative w-80'>
         <Input
+          ref={searchRef}
           name='search'
           type='search'
           value={search}
           setValue={setSearch}
-          placeholder='Buscar por título, archivo o lugar…'
+          placeholder='Buscar por nombre, título o lugar…'
           leftIcon={LuSearch}
           disabled={settingsOpen}
         />
+        {!search && (
+          <kbd className='pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-code t-small text-smoke'>
+            ⌘K
+          </kbd>
+        )}
       </div>
       <div className='flex-1' />
       <div className='flex items-center gap-2 rounded-full border border-border px-3 py-1 font-code t-small text-ash'>
         <span className={cn('size-1.5 rounded-full', connected ? 'bg-moss' : 'bg-smoke')} />
-        {settings?.cloudinary.hint?.split(' · ')[0] ?? 'sin conectar'}
+        Cloudinary · {settings?.cloudinary.hint?.split(' · ')[0] ?? 'sin conectar'}
       </div>
       <div className='app-no-drag flex items-center gap-2'>
         <Button color='primary' variant='outlined' size='small' onClick={onImport} disabled={settingsOpen}>

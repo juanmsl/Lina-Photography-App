@@ -1,7 +1,7 @@
 import { configure, photoPublicId, regeneratePhoto, siteUrls, uploadedPhotoIds, photoVersions } from './cloudinary';
 import { loadLibrary } from './library';
 import { mutate, query } from './sanity';
-import { readSecrets, updatePlain } from './settings';
+import { markChanged, readSecrets, updatePlain } from './settings';
 
 import type { PhotoVersions, Progress, PublishResult } from '../shared/api';
 
@@ -27,6 +27,7 @@ export const regenerate = async (photoId: string) => {
   const photo = await photoDoc(photoId);
 
   await regeneratePhoto(photo.file, photo.watermark ?? true);
+  await markChanged([photoId], false);
 
   return getVersions(photoId);
 };
@@ -50,6 +51,7 @@ export const regenerateAll = async (send: (p: Progress) => void) => {
 
     try {
       await regeneratePhoto(photo.file, photo.watermark ?? true);
+      await markChanged([photo._id], false);
     } catch (error) {
       send({
         task: 'regenerate',

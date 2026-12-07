@@ -6,11 +6,13 @@ import { app, dialog, nativeImage, type BrowserWindow } from 'electron';
 
 import { appendToGallery } from './arrange';
 import { uploadPhoto } from './cloudinary';
+import { insertProject } from './create';
 import { readShotData } from './exif';
 import { loadLibrary } from './library';
 import { mutate, query } from './sanity';
+import { markChanged } from './settings';
 
-import type { ImportResult, InboxItem, InboxPatch, Progress } from '../shared/api';
+import type { ImportResult, InboxItem, InboxPatch, NewProject, Progress } from '../shared/api';
 
 /**
  * "03 · Sin organizar": photos imported into the app and not uploaded yet.
@@ -199,7 +201,15 @@ const addToProject = async (projectId: string, photoId: string) => {
  * the photo in Sanity, then its place in the project. A photo that fails stays
  * in the inbox with its error; the rest go on.
  */
-export const uploadInbox = async (ids: Array<string>, projectId: string | null, send: (p: Progress) => void) => {
+export const uploadInbox = async (
+  ids: Array<string>,
+  projectId: string | null,
+  newProject: NewProject | null,
+  send: (p: Progress) => void,
+) => {
+  // A new project is created with the first photo that uploads (it needs a cover); the rest go to its gallery.
+  let target = projectId;
+
   const inbox = await readInbox();
   const missing = inbox.filter(i => ids.includes(i.id) && (!i.title.trim() || !i.description.trim()));
 
@@ -250,7 +260,8 @@ export const uploadInbox = async (ids: Array<string>, projectId: string | null, 
         },
       ]);
 
-      if (projectId) await addToProject(projectId, photoId);
+      if (target) await addToProject(target, photoId);
+      else if (newProject) target = await insertProject(newProject, [photoId]);
 
       await removeInboxItems([item.id]);
       progress('done', 'Lista');
@@ -301,6 +312,7 @@ export const uploadFileFor = async (win: BrowserWindow, photoId: string, send: (
     const { width, height } = await uploadPhoto(temp, photo.file, photo.watermark ?? true);
 
     await mutate([{ patch: { id: photoId, set: { width, height } } }]);
+    await markChanged([photoId], false);
     progress('done', `${photo.file} subida`);
   } catch (error) {
     progress('error', (error as Error).message);

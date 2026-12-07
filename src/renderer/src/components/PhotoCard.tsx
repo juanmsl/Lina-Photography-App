@@ -1,54 +1,84 @@
+import type { MouseEvent } from 'react';
+
 import { cn } from 'polpo/helpers';
-import { LuImageOff } from 'react-icons/lu';
+import { LuCheck, LuImageOff } from 'react-icons/lu';
 
 import { StatusBadge } from './StatusBadge';
 
 import type { Photo } from '../../../shared/api';
 
-type Props = { photo: Photo; selected: boolean; onSelect: () => void };
+type Props = {
+  photo: Photo;
+  /** Part of the selection (checkbox on, gold border). */
+  checked: boolean;
+  /** The photo the inspector shows. */
+  focused: boolean;
+  /** A click on the card; ⌘ or ⇧ adds it to the selection like the checkbox. */
+  onSelect: (event: MouseEvent) => void;
+  /** Without it the card has no checkbox (the gallery order). */
+  onToggle?: () => void;
+};
 
-/** A photo in the grid: its signed thumbnail (or a placeholder), its status and its file. */
-export const PhotoCard = ({ photo, selected, onSelect }: Props) => (
-  <button
-    type='button'
-    onClick={onSelect}
-    aria-pressed={selected}
-    className='group flex min-w-0 flex-col gap-2 text-left'
-  >
-    <div
-      className={cn(
-        'relative aspect-[4/5] w-full overflow-hidden rounded-md bg-raised outline-2 -outline-offset-2 transition-[outline-color]',
-        selected ? 'outline-gold' : 'outline-transparent group-hover:outline-graphite',
-      )}
+/** A photo in the grid (Figma "Tarjeta de foto"): thumbnail, checkbox, status, file and size. */
+export const PhotoCard = ({ photo, checked, focused, onSelect, onToggle }: Props) => (
+  <div className='group relative flex min-w-0 flex-col gap-2'>
+    <button
+      type='button'
+      onClick={onSelect}
+      aria-pressed={focused}
+      title={photo.title}
+      className='flex min-w-0 flex-col gap-2 text-left'
     >
-      {photo.thumbUrl ? (
-        <img
-          src={photo.thumbUrl}
-          alt={photo.description}
-          loading='lazy'
-          draggable={false}
-          className='size-full object-cover'
-        />
-      ) : (
-        <div className='flex size-full flex-col items-center justify-center gap-2 p-4 text-center text-smoke'>
-          <LuImageOff className='size-5' />
-          <span className='line-clamp-3 t-small'>{photo.description}</span>
+      <div
+        className={cn(
+          'relative h-50 w-full overflow-hidden rounded-md border-2 bg-raised transition-colors',
+          checked || focused ? 'border-gold' : 'border-transparent group-hover:border-graphite',
+        )}
+      >
+        {photo.thumbUrl ? (
+          <img
+            src={photo.thumbUrl}
+            alt={photo.description}
+            loading='lazy'
+            draggable={false}
+            className='size-full object-cover'
+          />
+        ) : (
+          <div className='flex size-full flex-col items-center justify-center gap-2 p-4 text-center text-smoke'>
+            <LuImageOff className='size-5' />
+            <span className='line-clamp-3 t-small'>{photo.description}</span>
+          </div>
+        )}
+        <div className='absolute bottom-2 left-2'>
+          <StatusBadge status={photo.status} changed={photo.changed} />
         </div>
-      )}
-      <div className='absolute bottom-2.5 left-2.5'>
-        <StatusBadge status={photo.status} />
+        {!photo.watermark && (
+          <span className='absolute top-2 right-2 rounded-full bg-ink/80 px-2 py-0.5 font-code t-small text-gold'>
+            sin marca
+          </span>
+        )}
       </div>
-      {!photo.watermark && (
-        <span className='absolute top-2.5 right-2.5 rounded-full bg-ink/80 px-2 py-0.5 font-code text-[0.625rem] text-gold'>
-          sin marca
+      <div className='flex min-w-0 flex-col gap-0.5 font-code'>
+        <span className='truncate t-caption font-medium text-foreground'>{photo.file}</span>
+        <span className='truncate t-small text-smoke'>
+          {photo.width} × {photo.height}
         </span>
-      )}
-    </div>
-    <div className='flex min-w-0 flex-col gap-0.5'>
-      <span className='truncate t-label font-medium text-foreground'>{photo.title}</span>
-      <span className='truncate font-code t-small text-smoke'>
-        {photo.file} · {photo.width} × {photo.height}
-      </span>
-    </div>
-  </button>
+      </div>
+    </button>
+    {onToggle && (
+      <button
+        type='button'
+        role='checkbox'
+        aria-checked={checked}
+        aria-label={`Seleccionar ${photo.file}`}
+        onClick={onToggle}
+        className={cn(
+          'absolute top-2 left-2 flex size-5 items-center justify-center rounded-[0.3125rem] border-[1.5px] transition-colors',
+          checked ? 'border-gold bg-gold text-ink' : 'border-bone bg-ink/40 text-transparent hover:bg-ink/70',
+        )}
+      >
+        <LuCheck className='size-3.5' strokeWidth={3} />
+      </button>
+    )}
+  </div>
 );

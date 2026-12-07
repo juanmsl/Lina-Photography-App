@@ -5,11 +5,15 @@ export const STATUS_LABEL: Record<PhotoStatus, string> = {
   missing: 'Sin subir',
 };
 
-/** What the library is showing: the inbox, every photo, the ones in no project, a category or a project. */
+/**
+ * What the library is showing: the inbox, every photo, the ones in no project, the ones without a file in
+ * Cloudinary, a category or a project.
+ */
 export type View =
   | { kind: 'inbox' }
   | { kind: 'all' }
   | { kind: 'unassigned' }
+  | { kind: 'pending' }
   | { kind: 'category'; id: string }
   | { kind: 'project'; id: string };
 
@@ -32,6 +36,8 @@ export const photosOf = (library: Library, view: View): Array<Photo> => {
 
       return library.photos.filter(p => !used.has(p.key));
     }
+    case 'pending':
+      return library.photos.filter(p => p.status === 'missing');
     case 'category':
       return fromKeys(library.projects.filter(p => p.categoryId === view.id).flatMap(p => p.photoKeys));
     case 'project':

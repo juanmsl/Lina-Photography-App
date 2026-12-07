@@ -1,5 +1,6 @@
 import { configure, photoPublicId, signedUrl, uploadedPhotoIds } from './cloudinary';
 import { patch, query } from './sanity';
+import { markChanged, readPlain } from './settings';
 
 import type { Category, EditTarget, Library, Photo, PhotoRow, Project } from '../shared/api';
 
@@ -35,7 +36,7 @@ type RawProject = Omit<Project, 'photoKeys' | 'gallery' | 'preview' | 'blueToCol
   blueToColorKey?: string | null;
 };
 
-type RawPhoto = Omit<Photo, 'status' | 'thumbUrl' | 'previewUrl'>;
+type RawPhoto = Omit<Photo, 'status' | 'changed' | 'thumbUrl' | 'previewUrl'>;
 
 /** Drops the nulls GROQ returns for missing fields. */
 const clean = <T extends object>(value: T): T =>
@@ -70,6 +71,8 @@ export const loadLibrary = async (): Promise<Library> => {
     warnings.push(`No se pudo leer Cloudinary: ${(error as Error).message}`);
   }
 
+  const { changed } = await readPlain();
+  const stale = new Set(changed);
   const photos: Array<Photo> = raw.photos.map(p => {
     const photo = clean(p);
     const inCloudinary = uploaded?.has(photoPublicId(photo.file)) ?? false;
@@ -77,6 +80,7 @@ export const loadLibrary = async (): Promise<Library> => {
     return {
       ...photo,
       status: inCloudinary ? 'uploaded' : 'missing',
+      changed: inCloudinary && stale.has(photo._id),
       // A photo without watermark only exists as lina_page; the rest never get an unwatermarked URL.
       thumbUrl: inCloudinary ? signedUrl(photo.file, photo.watermark ? 'lina_small' : 'lina_page') : null,
       previewUrl: inCloudinary ? signedUrl(photo.file, photo.watermark ? 'lina_thumb' : 'lina_page') : null,
@@ -110,6 +114,9 @@ export const edit = async (target: EditTarget) => {
     });
   } else {
     await patch(target.id, target.patch);
+
+    // A new watermark choice leaves the photo's versions stale until they are made again.
+    if (target.type === 'photo' && target.patch.watermark !== undefined) await markChanged([target.id], true);
   }
 
   return loadLibrary();

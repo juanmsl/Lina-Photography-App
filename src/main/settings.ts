@@ -27,6 +27,8 @@ type Plain = {
   sanityDataset: string;
   watermark: WatermarkSettings;
   lastPublishedAt: string | null;
+  /** Photos whose watermark choice changed after their versions were made (Figma's "Cambió"). */
+  changed: Array<string>;
 };
 type Secrets = { cloudinaryUrl?: string; sanityToken?: string; deployHookUrl?: string };
 
@@ -35,6 +37,7 @@ const DEFAULTS: Plain = {
   sanityDataset: 'production',
   watermark: DEFAULT_WATERMARK,
   lastPublishedAt: null,
+  changed: [],
 };
 
 const dir = () => app.getPath('userData');
@@ -63,6 +66,18 @@ export const updatePlain = async (changes: Partial<Plain>) => {
   await writeJson(plainFile(), plain);
 
   return plain;
+};
+
+/** Marks photos as changed (their versions are stale) or clears the mark. */
+export const markChanged = async (ids: Array<string>, changed: boolean) => {
+  const current = new Set((await readPlain()).changed);
+
+  for (const id of ids) {
+    if (changed) current.add(id);
+    else current.delete(id);
+  }
+
+  await updatePlain({ changed: [...current] });
 };
 
 /** Decrypted secrets, for the main process only. */

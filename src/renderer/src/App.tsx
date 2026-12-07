@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { api } from './api';
 import { DeletePhotoDialog } from './components/DeletePhotoDialog';
+import { NewCategoryDialog } from './components/NewCategoryDialog';
+import { NewProjectDialog } from './components/NewProjectDialog';
 import { ProgressPanel } from './components/ProgressPanel';
 import { Sidebar } from './components/Sidebar';
 import { TitleBar } from './components/TitleBar';
@@ -12,7 +14,7 @@ import { SettingsPage } from './pages/SettingsPage';
 import { VersionsPage } from './pages/VersionsPage';
 
 import type { View } from './status';
-import type { DeleteResult, EditTarget, InboxItem, Library, Photo, SettingsView } from '../../shared/api';
+import type { DeleteResult, EditTarget, InboxItem, Library, Photo, PlanUsage, SettingsView } from '../../shared/api';
 
 type Load = { status: 'idle' | 'loading' | 'ready' | 'error'; error?: string };
 
@@ -28,11 +30,21 @@ export const App = () => {
   const [publishing, setPublishing] = useState(false);
   const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null);
   const [toDelete, setToDelete] = useState<Photo | null>(null);
+  const [usage, setUsage] = useState<PlanUsage | null>(null);
+  // "+ Nuevo proyecto" open, in this category (or none); "+" next to Categorías open.
+  const [newProjectIn, setNewProjectIn] = useState<{ categoryId: string | null } | null>(null);
+  const [newCategory, setNewCategory] = useState(false);
 
   const configured = Boolean(settings?.sanity.projectId);
 
   const refresh = useCallback(async () => {
     setLoad({ status: 'loading' });
+
+    // The plan usage is a free Admin API call; without it the sidebar just hides the card.
+    void api
+      .getUsage()
+      .then(setUsage)
+      .catch(() => setUsage(null));
 
     try {
       setLibrary(await api.loadLibrary());
@@ -54,7 +66,7 @@ export const App = () => {
 
   // The project or category being viewed may disappear after a reload.
   useEffect(() => {
-    if (!library || view.kind === 'all' || view.kind === 'unassigned' || view.kind === 'inbox') return;
+    if (!library || (view.kind !== 'project' && view.kind !== 'category')) return;
 
     const exists =
       view.kind === 'project'
@@ -150,6 +162,8 @@ export const App = () => {
         onLibrary={setLibrary}
         onPublish={() => void publish()}
         isPublishing={publishing}
+        onBack={() => setSettingsOpen(false)}
+        library={library}
       />
     );
   } else if (load.status === 'error') {
@@ -175,6 +189,7 @@ export const App = () => {
     content = (
       <VersionsPage
         photo={versionsPhoto}
+        library={library}
         onBack={() => setVersionsKey(null)}
         setLibrary={setLibrary}
         onDelete={setToDelete}
@@ -185,6 +200,7 @@ export const App = () => {
   } else if (library) {
     content = (
       <LibraryPage
+        key={'id' in view ? view.id : view.kind}
         library={library}
         view={view}
         search={search}
@@ -240,6 +256,9 @@ export const App = () => {
             inboxCount={inbox.length}
             view={versionsKey ? { kind: 'all' } : view}
             setView={changeView}
+            usage={usage}
+            onNewCategory={() => setNewCategory(true)}
+            onNewProject={categoryId => setNewProjectIn({ categoryId })}
           />
         )}
         {content}
@@ -253,6 +272,34 @@ export const App = () => {
           isOpen
           onClose={() => setToDelete(null)}
           onDeleted={deleted}
+        />
+      )}
+      {library && newProjectIn && (
+        <NewProjectDialog
+          library={library}
+          categoryId={newProjectIn.categoryId}
+          photos={[]}
+          onClose={() => setNewProjectIn(null)}
+          onSubmit={async (project, photoIds) => {
+            const next = await api.createProject(project, photoIds);
+            const created = next.projects.find(
+              p => p.title === project.title.trim() && p.categoryId === project.categoryId,
+            );
+
+            setLibrary(next);
+            setNewProjectIn(null);
+
+            if (created) changeView({ kind: 'project', id: created._id });
+          }}
+        />
+      )}
+      {newCategory && (
+        <NewCategoryDialog
+          onClose={() => setNewCategory(false)}
+          onSubmit={async category => {
+            setLibrary(await api.createCategory(category));
+            setNewCategory(false);
+          }}
         />
       )}
     </div>

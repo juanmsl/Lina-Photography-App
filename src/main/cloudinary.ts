@@ -7,7 +7,7 @@ import { v2 as cloudinary } from 'cloudinary';
 import { parseCloudinaryUrl, readPlain, readSecrets, updatePlain } from './settings';
 import { watermarkGeometry, watermarkTileSvg } from './watermark';
 
-import type { CheckResult, PhotoUrls, VersionInfo, WatermarkSettings } from '../shared/api';
+import type { CheckResult, PhotoUrls, PlanUsage, VersionInfo, WatermarkSettings } from '../shared/api';
 
 /**
  * Cloudinary, with the same names the site uses (lina-nieto,
@@ -296,6 +296,20 @@ export const applyWatermark = async (settings: WatermarkSettings, onStep: (messa
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+};
+
+/** Credits used this cycle and how many files the account holds (Admin API, costs no credits). */
+export const planUsage = async (): Promise<PlanUsage | null> => {
+  if (!(await configure())) return null;
+
+  const usage = await cloudinary.api.usage();
+  const credits = usage.credits as { usage?: number; limit?: number } | undefined;
+
+  return {
+    credits: credits?.limit ? { used: credits.usage ?? 0, limit: credits.limit } : null,
+    resources: Number(usage.resources ?? 0),
+    derived: Number(usage.derived_resources ?? 0),
+  };
 };
 
 /** The checks shown in Configuración → Cuenta de Cloudinary. */
