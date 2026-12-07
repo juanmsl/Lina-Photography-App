@@ -14,8 +14,12 @@
  * Cuarto oscuro, the palette of Lina's site (lina-nieto, src/index.css), dark
  * only. Values match the Figma file of the app (vgZil4fQiwJg4EKcjhsOje,
  * variables "Revelado · color").
+ *
+ * `static`: Polpo's components read these tokens from inline styles (e.g.
+ * --solid-text: var(--color-primary-foreground)), which Tailwind cannot see, so
+ * a plain @theme drops them and the bone button's text vanished.
  */
-@theme {
+@theme static {
   --color-ink: #0a0a0b;
   --color-charcoal: #151517;
   --color-raised: #1d1d20;
