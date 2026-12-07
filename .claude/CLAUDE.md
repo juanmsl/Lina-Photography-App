@@ -17,6 +17,8 @@ the content of https://linanieto.com, whose repo is `lina-nieto` (github.com/jua
 - Moving photos between projects, choosing the cover and reordering a gallery are built (`feat/move-and-order`,
   stacked on `feat/delete-photo`). Their Sanity mutations were checked with `dryRun` against the real dataset; not
   yet saved for real.
+- EXIF on import is built (`feat/exif-import`, stacked on `feat/move-and-order`): `exifr` reads the original
+  file's bytes (bundled, it cannot load `node:fs` by itself, so never give it a path).
 - First real run (2026-12-07, macOS, real accounts): settings, connection checks, library, editing, import, upload
   to a project, versions and the unsigned package work. Not yet tried from the app: regenerating versions,
   applying the watermark and publishing.

@@ -6,6 +6,7 @@ import { app, dialog, nativeImage, type BrowserWindow } from 'electron';
 
 import { appendToGallery } from './arrange';
 import { uploadPhoto } from './cloudinary';
+import { readShotData } from './exif';
 import { loadLibrary } from './library';
 import { mutate, query } from './sanity';
 
@@ -132,6 +133,7 @@ export const importPaths = async (filePaths: Array<string>): Promise<ImportResul
 
     const name = uniqueName(kebab(path), taken);
     const file = `${name}.jpg`;
+    const shot = await readShotData(path);
 
     await writeFile(join(dir(), file), copy.jpeg);
     inbox.push({
@@ -147,6 +149,7 @@ export const importPaths = async (filePaths: Array<string>): Promise<ImportResul
       description: '',
       region: '',
       watermark: true,
+      ...(Object.keys(shot).length && { shot }),
     });
   }
 
@@ -240,6 +243,7 @@ export const uploadInbox = async (ids: Array<string>, projectId: string | null, 
             title: item.title.trim(),
             description: item.description.trim(),
             ...(item.region.trim() ? { region: item.region.trim() } : {}),
+            ...item.shot,
             watermark: item.watermark,
             provisional: false,
           },
