@@ -6,6 +6,7 @@ import { LuFileUp, LuLayers, LuLock, LuSave, LuTrash2 } from 'react-icons/lu';
 import { useChangedFields } from '../use-changed-fields';
 
 import { PhotoPlace } from './PhotoPlace';
+import { ShotFacts } from './ShotFacts';
 import { StatusBadge } from './StatusBadge';
 
 import type { Category, EditTarget, Library, Photo, Project } from '../../../shared/api';
@@ -185,6 +186,10 @@ const PhotoInspector = ({
           <Switch.Controller name='provisional' label='Foto provisional' color='accent' size='small' />
         </EditForm>
       </Section>
+      <ShotFacts
+        shot={{ camera: photo.camera, latitude: photo.latitude, longitude: photo.longitude }}
+        empty='Sin datos de cámara en Sanity.'
+      />
       <Section title='Cloudinary'>
         <div className='flex flex-col gap-2'>
           <Fact label='Original' value='autenticado · sin URL pública' />
