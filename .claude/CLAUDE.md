@@ -48,8 +48,8 @@ Electron + electron-vite, React 19, TypeScript, Polpo UI, Tailwind v4. Node 24 a
 
 - Every change goes on a new branch from an up-to-date `main`. Commit as Juan:
   `git -c user.name="Juan" -c user.email="juanmsl.pk@gmail.com" commit`.
-- Juan usually pushes and opens the PR himself; Claude does it only when asked in that conversation. End each
-  piece of work with the commands.
+- When a piece of work is done and checked, Claude pushes its branch and opens the PR against `main` (Juan's
+  standing instruction since 2026-12-07); Juan reviews and merges.
 - Before handing work over: `pnpm lint`, `pnpm exec tsc -b`, `pnpm build`, and screenshots when the UI changes.
 - Never print or commit secrets.
 
