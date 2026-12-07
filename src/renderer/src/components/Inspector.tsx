@@ -1,7 +1,7 @@
 import { Button, Input, Select, Switch, Textarea, Typography } from 'polpo/components';
 import { useState, type ReactNode } from 'react';
 import { FormProvider, useForm, type FieldValues } from 'react-hook-form';
-import { LuFileUp, LuLayers, LuLock, LuSave } from 'react-icons/lu';
+import { LuFileUp, LuLayers, LuLock, LuSave, LuTrash2 } from 'react-icons/lu';
 
 import { projectsWith } from '../status';
 import { useChangedFields } from '../use-changed-fields';
@@ -12,7 +12,11 @@ import type { Category, EditTarget, Library, Photo, Project } from '../../../sha
 
 type Save = (target: EditTarget) => Promise<void>;
 
-type PhotoActions = { onOpenVersions: (photo: Photo) => void; onUploadFile: (photo: Photo) => Promise<void> };
+type PhotoActions = {
+  onOpenVersions: (photo: Photo) => void;
+  onUploadFile: (photo: Photo) => Promise<void>;
+  onDelete: (photo: Photo) => void;
+};
 
 const Section = ({ title, children }: { title: string; children: ReactNode }) => (
   <section className='flex flex-col gap-3'>
@@ -101,6 +105,7 @@ const PhotoInspector = ({
   onSave,
   onOpenVersions,
   onUploadFile,
+  onDelete,
 }: { photo: Photo; library: Library; onSave: Save } & PhotoActions) => {
   const usedIn = projectsWith(library, photo.key);
   const [uploading, setUploading] = useState(false);
@@ -192,6 +197,11 @@ const PhotoInspector = ({
           <LuLock className='size-3' /> Si cambias la marca de agua, hay que volver a generar las versiones de la foto.
         </Typography>
       </Section>
+      <div className='mt-auto border-t border-border pt-4'>
+        <Button color='alert' variant='text' size='small' onClick={() => onDelete(photo)}>
+          <LuTrash2 /> Eliminar foto
+        </Button>
+      </div>
     </>
   );
 };
@@ -283,7 +293,16 @@ type Props = {
  * viewed. Remounted with a `key` per document, so each form starts from the
  * saved values.
  */
-export const Inspector = ({ library, photo, project, category, onSave, onOpenVersions, onUploadFile }: Props) => {
+export const Inspector = ({
+  library,
+  photo,
+  project,
+  category,
+  onSave,
+  onOpenVersions,
+  onUploadFile,
+  onDelete,
+}: Props) => {
   const content = photo ? (
     <PhotoInspector
       key={photo._id}
@@ -292,6 +311,7 @@ export const Inspector = ({ library, photo, project, category, onSave, onOpenVer
       onSave={onSave}
       onOpenVersions={onOpenVersions}
       onUploadFile={onUploadFile}
+      onDelete={onDelete}
     />
   ) : project ? (
     <ProjectInspector key={project._id} project={project} library={library} onSave={onSave} />

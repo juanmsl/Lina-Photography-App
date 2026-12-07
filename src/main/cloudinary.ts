@@ -179,6 +179,25 @@ export const uploadPhoto = async (path: string, file: string, watermark: boolean
 };
 
 /**
+ * Deletes a photo's original and every version generated from it, and purges
+ * them from the CDN. A file that is already gone counts as deleted.
+ */
+export const deletePhotoFiles = async (file: string) => {
+  await requireConfigured();
+
+  const publicId = photoPublicId(file);
+  const result = await cloudinary.api.delete_resources([publicId], {
+    type: 'authenticated',
+    resource_type: 'image',
+    invalidate: true,
+  });
+  const outcome = (result.deleted as Record<string, string> | undefined)?.[publicId];
+
+  if (outcome !== 'deleted' && outcome !== 'not_found')
+    throw new Error(`Cloudinary respondió «${outcome ?? 'sin respuesta'}».`);
+};
+
+/**
  * Deletes the versions of a photo (not the original) and generates the ones it
  * needs again: after changing its watermark setting or the watermark itself.
  */

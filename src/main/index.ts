@@ -12,6 +12,7 @@ import {
 } from '../shared/api';
 
 import { applyWatermark, checkCloudinary } from './cloudinary';
+import { deletePhoto } from './deletion';
 import {
   importPaths,
   importPhotos,
@@ -105,6 +106,9 @@ const registerIpc = () => {
   handle(CHANNELS.removeInboxItems, (ids: Array<string>) => removeInboxItems(ids));
   handle(CHANNELS.uploadInbox, (ids: Array<string>, projectId: string | null) => uploadInbox(ids, projectId, send));
   handle(CHANNELS.uploadFileFor, (photoId: string) => uploadFileFor(window(), photoId, send));
+  handle(CHANNELS.deletePhoto, (photoId: string, newCovers: Record<string, string>) =>
+    deletePhoto(photoId, newCovers && typeof newCovers === 'object' ? newCovers : {}, send),
+  );
 
   handle(CHANNELS.getVersions, (photoId: string) => getVersions(photoId));
   handle(CHANNELS.regenerate, (photoId: string) => regenerate(photoId));

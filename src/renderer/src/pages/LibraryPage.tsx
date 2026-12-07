@@ -16,6 +16,7 @@ type Props = {
   onSave: (target: EditTarget) => Promise<void>;
   onOpenVersions: (photo: Photo) => void;
   onUploadFile: (photo: Photo) => Promise<void>;
+  onDelete: (photo: Photo) => void;
 };
 
 type Filter = 'all' | PhotoStatus;
@@ -33,7 +34,7 @@ const normalize = (text: string) =>
     .toLowerCase();
 
 /** "01 · Organizar" in the Figma file: the photos of the selected view and the inspector. */
-export const LibraryPage = ({ library, view, search, onSave, onOpenVersions, onUploadFile }: Props) => {
+export const LibraryPage = ({ library, view, search, onSave, onOpenVersions, onUploadFile, onDelete }: Props) => {
   const [filter, setFilter] = useState<Filter>('all');
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
 
@@ -137,6 +138,7 @@ export const LibraryPage = ({ library, view, search, onSave, onOpenVersions, onU
         onSave={onSave}
         onOpenVersions={onOpenVersions}
         onUploadFile={onUploadFile}
+        onDelete={onDelete}
       />
     </div>
   );

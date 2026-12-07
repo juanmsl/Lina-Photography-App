@@ -1,7 +1,7 @@
 import { configure, photoPublicId, signedUrl, uploadedPhotoIds } from './cloudinary';
 import { patch, query } from './sanity';
 
-import type { Category, EditTarget, Library, Photo, Project } from '../shared/api';
+import type { Category, EditTarget, Library, Photo, PhotoRow, Project } from '../shared/api';
 
 /**
  * The library: categories, projects and photos from Sanity, plus whether each
@@ -16,8 +16,9 @@ const LIBRARY_QUERY = `{
   "projects": *[_type == "project"] | order(order asc) {
     _id, "slug": slug.current, order, "categoryId": category._ref, title, subtitle, summary,
     "coverKey": cover->key,
-    "galleryKeys": gallery[].photos[]->key,
-    "previewKeys": preview[].photos[]->key
+    "gallery": gallery[]{ _key, "keys": photos[]->key },
+    "preview": preview[]{ _key, "keys": photos[]->key },
+    "blueToColorKey": blueToColor->key
   },
   "photos": *[_type == "photo"] | order(title asc) {
     _id, key, file, width, height, title, description, region, latitude, longitude, altitude,
@@ -26,9 +27,12 @@ const LIBRARY_QUERY = `{
   }
 }`;
 
-type RawProject = Omit<Project, 'photoKeys'> & {
-  galleryKeys?: Array<unknown> | null;
-  previewKeys?: Array<unknown> | null;
+type RawRow = { _key: string; keys?: Array<string | null> | null };
+
+type RawProject = Omit<Project, 'photoKeys' | 'gallery' | 'preview' | 'blueToColorKey'> & {
+  gallery?: Array<RawRow> | null;
+  preview?: Array<RawRow> | null;
+  blueToColorKey?: string | null;
 };
 
 type RawPhoto = Omit<Photo, 'status' | 'thumbUrl' | 'previewUrl'>;
@@ -37,9 +41,16 @@ type RawPhoto = Omit<Photo, 'status' | 'thumbUrl' | 'previewUrl'>;
 const clean = <T extends object>(value: T): T =>
   Object.fromEntries(Object.entries(value).filter(([, v]) => v !== null)) as T;
 
+/** Rows with the keys of photos that still exist (a deleted photo's reference resolves to null). */
+const rowsOf = (rows?: Array<RawRow> | null): Array<PhotoRow> =>
+  (rows ?? []).map(({ _key, keys }) => ({
+    _key,
+    keys: (keys ?? []).filter((k): k is string => typeof k === 'string'),
+  }));
+
 /** Cover, gallery and preview photos, in that order and without repeats (the project page order first). */
-const projectKeys = ({ coverKey, galleryKeys, previewKeys }: RawProject) => {
-  const all = [coverKey, ...(galleryKeys ?? []).flat(2), ...(previewKeys ?? []).flat(2)];
+const projectKeys = ({ coverKey, gallery, preview }: RawProject) => {
+  const all = [coverKey, ...rowsOf(gallery).flatMap(r => r.keys), ...rowsOf(preview).flatMap(r => r.keys)];
 
   return all.filter((key, i): key is string => typeof key === 'string' && all.indexOf(key) === i);
 };
@@ -74,11 +85,14 @@ export const loadLibrary = async (): Promise<Library> => {
 
   return {
     categories: raw.categories.map(clean),
-    projects: raw.projects.map(p => {
-      const { galleryKeys: _g, previewKeys: _p, ...project } = clean(p);
-
-      return { ...project, photoKeys: projectKeys(p) };
-    }),
+    projects: raw.projects.map(p => ({
+      ...clean(p),
+      coverKey: p.coverKey ?? null,
+      gallery: rowsOf(p.gallery),
+      preview: rowsOf(p.preview),
+      blueToColorKey: p.blueToColorKey ?? null,
+      photoKeys: projectKeys(p),
+    })),
     photos,
     loadedAt: new Date().toISOString(),
     warnings,

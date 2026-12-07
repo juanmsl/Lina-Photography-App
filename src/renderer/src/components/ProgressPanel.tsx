@@ -12,6 +12,7 @@ const TITLES: Record<Progress['task'], string> = {
   watermark: 'Marca de agua',
   regenerate: 'Regenerando versiones',
   publish: 'Publicando',
+  delete: 'Eliminando foto',
 };
 
 type Entry = Progress & { at: number };
