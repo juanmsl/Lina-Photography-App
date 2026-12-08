@@ -11,24 +11,28 @@ the content of https://linanieto.com, whose repo is `lina-nieto` (github.com/jua
 
 ## Status (December 2026)
 
-- Remote: github.com/juanmsl/Lina-Photography-App. `main` has every screen (01–04), uploads, versions, watermark,
-  publishing and packaging (#1), plus the fixes from the first real run (#2).
-- Delete a photo is built (`feat/delete-photo`; see Decisions → Deleting a photo) and was tried on 2026-12-07 with a
-  test photo that was the cover of Macro: Macro came back identical and the photo left Sanity and Cloudinary.
-- Moving photos between projects, choosing the cover and reordering a gallery are built (`feat/move-and-order`,
-  stacked on `feat/delete-photo`). Tried for real on 2026-12-07: Macro's gallery reordered and
-  restored, glass-roses moved to Belleza and back; both projects came back identical.
-- EXIF on import is built (`feat/exif-import`, stacked on `feat/move-and-order`): `exifr` reads the original
-  file's bytes (bundled, it cannot load `node:fs` by itself, so never give it a path).
-- First real run (2026-12-07, macOS, real accounts): settings, connection checks, library, editing, import, upload
-  to a project, versions and the unsigned package work. Not yet tried from the app: regenerating versions,
-  applying the watermark and publishing.
+- Remote: github.com/juanmsl/Lina-Photography-App. `main` has every screen (01–05) matching the Figma file, uploads,
+  versions, watermark, publishing, packaging, deleting and moving photos, gallery order, EXIF on import,
+  multi-select, new projects and categories, the "Cambió" state and the unpublished-changes count (PRs #1–#12).
+- Tried for real (2026-12-07, macOS, real accounts): settings, checks, library, editing, import, upload to a
+  project, versions, unsigned package, deleting a photo (a test photo that was Macro's cover), moving a photo
+  between projects and reordering a gallery (both projects came back identical).
+- Not yet tried from the app with real data (they write to Sanity or spend credits; ask Juan first):
+  regenerating versions, applying the watermark, publishing, creating a project or category, "Mover a…" with
+  several photos, "Subir N a Cloudinary", the Con/Sin marca selector, uploading into a new project from 03 and
+  "Solo asignar".
+- EXIF: `exifr` reads the original file's bytes (bundled, it cannot load `node:fs` by itself, so never give it a
+  path).
 - The site's `feat/publish-urls-from-revelado` is merged into lina-nieto `main` (#56): its build uses the `urls`
   the app publishes.
 - Polpo's `*.Controller` inputs never mark a react-hook-form field dirty: use `useChangedFields`, not
   `formState.isDirty`/`dirtyFields`. Theme tokens go in `@theme static` (Polpo reads them from inline styles).
 - App data while testing: `~/Library/Application Support/lina-revelado-app/` (settings.json, secrets.json,
   inbox.json, imports/). Deleting the folder resets the app; the secrets are then asked again.
+- Open questions: signing and notarizing (needs Juan's Apple Developer ID); what the site shows for a category
+  without projects; whether 03 should also add photos at the start of a gallery; the Figma items with no backing
+  yet (Strict transformations and API key rows in Verificación, "Las fotos nuevas llegan con marca", the Versiones
+  and Preferencias settings sections).
 
 ## Stack
 
@@ -44,7 +48,8 @@ Electron + electron-vite, React 19, TypeScript, Polpo UI, Tailwind v4. Node 24 a
 
 - Every change goes on a new branch from an up-to-date `main`. Commit as Juan:
   `git -c user.name="Juan" -c user.email="juanmsl.pk@gmail.com" commit`.
-- Juan pushes and opens the PR himself. End each piece of work with the commands.
+- When a piece of work is done and checked, Claude pushes its branch and opens the PR against `main` (Juan's
+  standing instruction since 2026-12-07); Juan reviews and merges.
 - Before handing work over: `pnpm lint`, `pnpm exec tsc -b`, `pnpm build`, and screenshots when the UI changes.
 - Never print or commit secrets.
 
