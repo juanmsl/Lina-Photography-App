@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.2.0 · 2026-12-08
+
+## What's Changed
+* Automatic updates from GitHub releases by @juanmsl in https://github.com/juanmsl/Lina-Photography-App/pull/16
+
+
+**Full Changelog**: https://github.com/juanmsl/Lina-Photography-App/compare/v0.1.1...v0.2.0
+
 ## v0.1.1 · 2026-12-08
 
 ## What's Changed
