@@ -1,0 +1,24 @@
+# Changelog
+
+## v0.1.1 · 2026-12-08
+
+## What's Changed
+* feat/upload versions publishing by @juanmsl in https://github.com/juanmsl/Lina-Photography-App/pull/1
+* fix/first macos run by @juanmsl in https://github.com/juanmsl/Lina-Photography-App/pull/2
+* Document the delete photo design and update the project status by @juanmsl in https://github.com/juanmsl/Lina-Photography-App/pull/4
+* Add Eliminar foto by @juanmsl in https://github.com/juanmsl/Lina-Photography-App/pull/5
+* Make the library counts follow the search by @juanmsl in https://github.com/juanmsl/Lina-Photography-App/pull/6
+* Move photos between projects and reorder galleries by @juanmsl in https://github.com/juanmsl/Lina-Photography-App/pull/7
+* Read the shot data from EXIF on import by @juanmsl in https://github.com/juanmsl/Lina-Photography-App/pull/8
+* Feat/move and order by @juanmsl in https://github.com/juanmsl/Lina-Photography-App/pull/9
+* Match the Figma screens by @juanmsl in https://github.com/juanmsl/Lina-Photography-App/pull/10
+* Quit when the window closes and show the app icon in development by @juanmsl in https://github.com/juanmsl/Lina-Photography-App/pull/11
+* Show the changes the site does not have yet by @juanmsl in https://github.com/juanmsl/Lina-Photography-App/pull/12
+* Make card checkboxes visible on light photos and update the docs by @juanmsl in https://github.com/juanmsl/Lina-Photography-App/pull/13
+* Add PR checks and a release flow on GitHub Actions by @juanmsl in https://github.com/juanmsl/Lina-Photography-App/pull/14
+
+## New Contributors
+* @juanmsl made their first contribution in https://github.com/juanmsl/Lina-Photography-App/pull/1
+
+**Full Changelog**: https://github.com/juanmsl/Lina-Photography-App/commits/v0.1.1
+
