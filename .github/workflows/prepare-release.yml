@@ -1,0 +1,141 @@
+# Run by hand (Actions → Preparar versión → Run workflow) with the kind of version to make.
+# It bumps the version in package.json, writes the changelog of the pull requests merged since the last
+# release (GitHub's generated release notes) at the top of CHANGELOG.md, and opens a pull request
+# "Release vX.Y.Z" from release/vX.Y.Z with that changelog. Merging that pull request builds the app and
+# publishes the GitHub release (release.yml).
+#
+# Needs Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests". Pull requests
+# opened with the workflow's token do not trigger other workflows, so the checks run here before opening it.
+name: Preparar versión
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Qué parte de la versión sube (major, minor o patch)
+        type: choice
+        required: true
+        default: patch
+        options:
+          - patch
+          - minor
+          - major
+
+concurrency:
+  group: prepare-release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  prepare:
+    name: Abrir el PR de la versión
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BUMP: ${{ inputs.bump }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: ESLint y TypeScript
+        run: |
+          pnpm lint
+          pnpm exec tsc -b
+
+      - name: Calcular la versión
+        id: version
+        run: |
+          current=$(node -p "require('./package.json').version")
+          next=$(node -e '
+            const [major, minor, patch] = process.argv[1].split(".").map(Number);
+            const bump = process.argv[2];
+            console.log(
+              bump === "major" ? `${major + 1}.0.0` : bump === "minor" ? `${major}.${minor + 1}.0` : `${major}.${minor}.${patch + 1}`,
+            );
+          ' "$current" "$BUMP")
+          previous=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
+
+          if git ls-remote --exit-code --heads origin "release/v$next" >/dev/null; then
+            echo "::error::Ya existe la rama release/v$next: fusiona o cierra su PR antes de preparar otra versión."
+            exit 1
+          fi
+
+          if git rev-parse -q --verify "refs/tags/v$next" >/dev/null; then
+            echo "::error::La versión v$next ya existe."
+            exit 1
+          fi
+
+          echo "current=$current" >> "$GITHUB_OUTPUT"
+          echo "next=$next" >> "$GITHUB_OUTPUT"
+          echo "previous=$previous" >> "$GITHUB_OUTPUT"
+          echo "Versión: $current → $next (cambios desde ${previous:-el inicio})"
+
+      - name: Escribir el changelog
+        env:
+          NEXT: ${{ steps.version.outputs.next }}
+          PREVIOUS: ${{ steps.version.outputs.previous }}
+        run: |
+          args=(-f "tag_name=v$NEXT" -f target_commitish=main)
+          [ -n "$PREVIOUS" ] && args+=(-f "previous_tag_name=$PREVIOUS")
+
+          gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" "${args[@]}" --jq .body > notes.md
+
+          {
+            echo "## v$NEXT · $(date -u +%Y-%m-%d)"
+            echo
+            cat notes.md
+            echo
+            [ -f CHANGELOG.md ] && sed '1{/^# Changelog$/d;}' CHANGELOG.md | sed '1{/^$/d;}'
+          } > changelog.tmp
+
+          { echo '# Changelog'; echo; cat changelog.tmp; } > CHANGELOG.md
+          rm changelog.tmp
+
+          node -e '
+            const fs = require("fs");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            pkg.version = process.argv[1];
+            fs.writeFileSync("package.json", `${JSON.stringify(pkg, null, 2)}\n`);
+          ' "$NEXT"
+
+      - name: Abrir el pull request
+        env:
+          NEXT: ${{ steps.version.outputs.next }}
+          CURRENT: ${{ steps.version.outputs.current }}
+        run: |
+          branch="release/v$NEXT"
+
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "$branch"
+          git add package.json CHANGELOG.md
+          git commit -m "Release v$NEXT"
+          git push origin "$branch"
+
+          {
+            echo "Sube la versión de **v$CURRENT** a **v$NEXT** ($BUMP) en \`package.json\` y agrega su entrada a \`CHANGELOG.md\`."
+            echo
+            echo 'Al hacer merge de este PR se construye la app para macOS (arm64 y x64) y se publica el release'
+            echo "**v$NEXT** en GitHub con el .dmg y el .zip."
+            echo
+            echo '## Qué incluye'
+            echo
+            cat notes.md
+          } > body.md
+
+          gh pr create --base main --head "$branch" --title "Release v$NEXT" --body-file body.md

@@ -45,6 +45,8 @@ Electron + electron-vite, React 19, TypeScript, Polpo UI, Tailwind v4. Node 24 a
 - Every change goes on a new branch from an up-to-date `main`. Commit as Juan:
   `git -c user.name="Juan" -c user.email="juanmsl.pk@gmail.com" commit`.
 - Juan pushes and opens the PR himself. End each piece of work with the commands.
+- Releases: never edit the version in package.json by hand. Actions → "Preparar versión" (patch/minor/major) opens
+  the "Release vX.Y.Z" pull request with the changelog; merging it builds and publishes the GitHub release.
 - Before handing work over: `pnpm lint`, `pnpm exec tsc -b`, `pnpm build`, and screenshots when the UI changes.
 - Never print or commit secrets.
 

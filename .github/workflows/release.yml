@@ -1,0 +1,98 @@
+# Runs when a "Release vX.Y.Z" pull request (branch release/vX.Y.Z, opened by prepare-release.yml) is merged
+# into main: builds the macOS packages (dmg and zip, arm64 and x64, not signed) and publishes the GitHub
+# release vX.Y.Z with them and the version's section of CHANGELOG.md as its notes.
+name: Publicar versión
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Construir y publicar el release
+    if: github.event.pull_request.merged == true && startsWith(github.event.pull_request.head.ref, 'release/v')
+    runs-on: macos-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BRANCH: ${{ github.event.pull_request.head.ref }}
+      MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Leer la versión
+        id: version
+        run: |
+          version=$(node -p "require('./package.json').version")
+
+          if [ "release/v$version" != "$BRANCH" ]; then
+            echo "::error::package.json dice $version, pero la rama es $BRANCH."
+            exit 1
+          fi
+
+          if gh release view "v$version" >/dev/null 2>&1; then
+            echo "::error::El release v$version ya existe."
+            exit 1
+          fi
+
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      # A normal install: the postinstall downloads the Electron binary that electron-builder packages.
+      - run: pnpm install --frozen-lockfile
+
+      - name: Construir los paquetes
+        env:
+          # Not signed (electron-builder.yml has identity: null): never look for a certificate in the keychain.
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: pnpm dist
+
+      - name: Notas del release
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          # The version's section of CHANGELOG.md, without its heading.
+          awk -v heading="## v$VERSION " '
+            index($0, heading) == 1 { found = 1; next }
+            found && /^## v/ { exit }
+            found { print }
+          ' CHANGELOG.md > notes.md
+
+          {
+            cat notes.md
+            echo
+            echo '### Instalar'
+            echo
+            echo '- Apple Silicon: `Revelado-'"$VERSION"'-arm64.dmg`. Intel: `Revelado-'"$VERSION"'-x64.dmg`.'
+            echo '- No está firmada: la primera vez ábrela con clic derecho → Abrir (o Ajustes del Sistema → Privacidad y seguridad → Abrir igualmente).'
+          } > release-notes.md
+
+      - name: Publicar el release
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          ls -la dist
+          gh release create "v$VERSION" \
+            --target "$MERGE_SHA" \
+            --title "Revelado v$VERSION" \
+            --notes-file release-notes.md \
+            dist/*.dmg dist/*.zip
+
+      - name: Borrar la rama de la versión
+        if: success()
+        run: git push origin --delete "$BRANCH" || true
