@@ -1,7 +1,7 @@
 import { Button, Typography } from 'polpo/components';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
-import { LuDatabase, LuDroplet, LuGlobe, LuKey } from 'react-icons/lu';
+import { LuDatabase, LuDroplet, LuGlobe, LuKey, LuRefreshCw } from 'react-icons/lu';
 
 import { api } from '../api';
 import { WatermarkCard } from '../components/WatermarkCard';
@@ -9,6 +9,7 @@ import { CloudinaryCard } from '../components/settings/CloudinaryCard';
 import { PublishingCard } from '../components/settings/PublishingCard';
 import { SanityCard } from '../components/settings/SanityCard';
 import { SettingsNav, type SettingsSection } from '../components/settings/SettingsNav';
+import { UpdatesCard } from '../components/settings/UpdatesCard';
 import { useCheck } from '../components/settings/use-check';
 import { useChangedFields } from '../use-changed-fields';
 
@@ -29,13 +30,14 @@ type Props = {
 
 /**
  * The settings menu. "Versiones" and "Preferencias" of the Figma file have no
- * settings yet, so they are left out.
+ * settings yet, so they are left out; "Actualizaciones" is not in Figma.
  */
 const SECTIONS: Array<SettingsSection> = [
   { id: 'cloudinary', label: 'Cuenta de Cloudinary', icon: LuKey },
   { id: 'marca-de-agua', label: 'Marca de agua', icon: LuDroplet },
   { id: 'contenido', label: 'Contenido del sitio', icon: LuDatabase },
   { id: 'publicacion', label: 'Publicación', icon: LuGlobe },
+  { id: 'actualizaciones', label: 'Actualizaciones', icon: LuRefreshCw },
 ];
 
 /** Distance from the top of the scroll area at which a card counts as the current one. */
@@ -245,6 +247,7 @@ export const SettingsPage = ({ settings, onSaved, onLibrary, onPublish, isPublis
             />
           </div>
           <SanityCard id='contenido' settings={settings} check={sanity} />
+          <UpdatesCard id='actualizaciones' />
           {(isDirty || error) && (
             <div className='sticky bottom-0 flex items-center gap-3 rounded-[0.625rem] border border-border bg-raised px-4 py-3 shadow-[0_-8px_24px_var(--color-ink)]'>
               <span className='min-w-0 flex-1 t-caption text-ash'>

@@ -30,6 +30,7 @@ import { edit, loadLibrary } from './library';
 import { getVersions, publish, regenerate, regenerateAll } from './publish';
 import { checkSanity } from './sanity';
 import { forgetCloudinary, saveSettings, settingsView } from './settings';
+import { checkForUpdates, installUpdate, openRelease, setAutoUpdate, startUpdater, updateStatus } from './updater';
 import { watermarkTileSvg } from './watermark';
 
 /** Background of Cuarto oscuro, so the window never flashes white while it loads. */
@@ -139,6 +140,12 @@ const registerIpc = () => {
   });
 
   handle(CHANNELS.publish, () => publish(send));
+
+  handle(CHANNELS.getUpdateStatus, updateStatus);
+  handle(CHANNELS.checkForUpdates, () => checkForUpdates(true));
+  handle(CHANNELS.setAutoUpdate, (auto: boolean) => setAutoUpdate(auto === true));
+  handle(CHANNELS.installUpdate, installUpdate);
+  handle(CHANNELS.openRelease, openRelease);
 };
 
 void app.whenReady().then(() => {
@@ -150,6 +157,7 @@ void app.whenReady().then(() => {
 
   registerIpc();
   createWindow();
+  void startUpdater(status => mainWindow?.webContents.send(CHANNELS.onUpdateStatus, status));
 });
 
 // Revelado has a single window: closing it quits the app, also on macOS (nothing stays in the Dock).

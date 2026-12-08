@@ -12,6 +12,7 @@ import { InboxPage } from './pages/InboxPage';
 import { LibraryPage } from './pages/LibraryPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { VersionsPage } from './pages/VersionsPage';
+import { UpdateBanner } from './updates/UpdateBanner';
 
 import type { View } from './status';
 import type { DeleteResult, EditTarget, InboxItem, Library, Photo, PlanUsage, SettingsView } from '../../shared/api';
@@ -238,6 +239,7 @@ export const App = () => {
         isPublishing={publishing}
         unpublished={library?.unpublished ?? 0}
       />
+      <UpdateBanner />
       {notice && (
         <div
           role='status'

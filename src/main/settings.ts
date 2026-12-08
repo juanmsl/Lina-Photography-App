@@ -31,6 +31,8 @@ type Plain = {
   changed: Array<string>;
   /** Sanity documents changed since the last publication: the site does not show them yet. */
   unpublished: Array<string>;
+  /** Look for new versions in the GitHub releases at start and every few hours, and download them. */
+  autoUpdate: boolean;
 };
 type Secrets = { cloudinaryUrl?: string; sanityToken?: string; deployHookUrl?: string };
 
@@ -41,6 +43,7 @@ const DEFAULTS: Plain = {
   lastPublishedAt: null,
   changed: [],
   unpublished: [],
+  autoUpdate: true,
 };
 
 const dir = () => app.getPath('userData');
