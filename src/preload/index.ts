@@ -1,6 +1,17 @@
 import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron';
 
-import { CHANNELS, type Progress, type ReveladoApi } from '../shared/api';
+import { CHANNELS, type Progress, type ReveladoApi, type UpdateStatus } from '../shared/api';
+
+/** Push channels: the main process sends, the window listens. */
+const subscribe =
+  <T>(channel: string) =>
+  (listener: (value: T) => void) => {
+    const handler = (_event: IpcRendererEvent, value: T) => listener(value);
+
+    ipcRenderer.on(channel, handler);
+
+    return () => ipcRenderer.removeListener(channel, handler);
+  };
 
 const invoke =
   (channel: string) =>
@@ -14,19 +25,14 @@ const invoke =
 const api = {
   ...Object.fromEntries(
     Object.entries(CHANNELS)
-      .filter(([name]) => name !== 'onProgress' && name !== 'importFiles')
+      .filter(([name]) => !['onProgress', 'onUpdateStatus', 'importFiles'].includes(name))
       .map(([name, channel]) => [name, invoke(channel)]),
   ),
   // Dropped files only reach the main process as paths, which only the preload can read.
   importFiles: (files: Array<File>) =>
     ipcRenderer.invoke(CHANNELS.importFiles, files.map(file => webUtils.getPathForFile(file)).filter(Boolean)),
-  onProgress: (listener: (progress: Progress) => void) => {
-    const handler = (_event: IpcRendererEvent, progress: Progress) => listener(progress);
-
-    ipcRenderer.on(CHANNELS.onProgress, handler);
-
-    return () => ipcRenderer.removeListener(CHANNELS.onProgress, handler);
-  },
+  onProgress: subscribe<Progress>(CHANNELS.onProgress),
+  onUpdateStatus: subscribe<UpdateStatus>(CHANNELS.onUpdateStatus),
 } as unknown as ReveladoApi;
 
 contextBridge.exposeInMainWorld('revelado', api);

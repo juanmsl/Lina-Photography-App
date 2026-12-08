@@ -220,6 +220,26 @@ export type DeleteResult = { library: Library; cloudinaryError: string | null };
 
 export type PublishResult = { signed: number; withoutFile: number; deployed: boolean; publishedAt: string };
 
+/** Where the app is with updates from the GitHub releases. */
+export type UpdateState =
+  | { stage: 'idle' }
+  | { stage: 'checking' }
+  /** No newer release (or none published yet). */
+  | { stage: 'current'; checkedAt: string }
+  /** A newer release the app cannot install by itself (`reason`): it can only open its page. */
+  | { stage: 'available'; version: string; url: string; notes: string; reason: string }
+  | { stage: 'downloading'; version: string; progress: number }
+  /** Downloaded and checked: installs on "Reiniciar y actualizar" or when the app quits. */
+  | { stage: 'ready'; version: string; url: string; notes: string }
+  | { stage: 'error'; message: string; manual: boolean };
+
+export type UpdateStatus = {
+  currentVersion: string;
+  /** Whether the app looks for updates by itself (at start and every few hours) and downloads them. */
+  auto: boolean;
+  state: UpdateState;
+};
+
 /** The API the preload exposes as `window.revelado`. */
 export type ReveladoApi = {
   getSettings: () => Promise<SettingsView>;
@@ -280,8 +300,19 @@ export type ReveladoApi = {
   /** Signs every photo's URLs into Sanity and triggers the Vercel Deploy Hook. */
   publish: () => Promise<PublishResult>;
 
+  getUpdateStatus: () => Promise<UpdateStatus>;
+  /** Looks for a newer release now and, when there is one, downloads it. */
+  checkForUpdates: () => Promise<UpdateStatus>;
+  setAutoUpdate: (auto: boolean) => Promise<UpdateStatus>;
+  /** Replaces the app with the downloaded version and opens it again. */
+  installUpdate: () => Promise<void>;
+  /** Opens the page of the newer release (to download it by hand). */
+  openRelease: () => Promise<void>;
+
   /** Subscribes to progress messages; returns the unsubscribe function. */
   onProgress: (listener: (progress: Progress) => void) => () => void;
+  /** Subscribes to update status changes; returns the unsubscribe function. */
+  onUpdateStatus: (listener: (status: UpdateStatus) => void) => () => void;
 };
 
 export const CHANNELS = {
@@ -314,5 +345,11 @@ export const CHANNELS = {
   watermarkTile: 'watermark:tile',
   applyWatermark: 'watermark:apply',
   publish: 'site:publish',
+  getUpdateStatus: 'update:status',
+  checkForUpdates: 'update:check',
+  setAutoUpdate: 'update:auto',
+  installUpdate: 'update:install',
+  openRelease: 'update:open-release',
   onProgress: 'progress',
+  onUpdateStatus: 'update:changed',
 } as const satisfies Record<keyof ReveladoApi, string>;

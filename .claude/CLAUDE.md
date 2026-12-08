@@ -105,6 +105,12 @@ Electron + electron-vite, React 19, TypeScript, Polpo UI, Tailwind v4. Node 24 a
 - Publishing stays manual: only "Publicar" signs the URLs and calls the Deploy Hook. Every Sanity write outside
   publishing records the document ID in settings.json `unpublished`, and the button turns gold with
   "Publicar · N cambios". A successful deploy clears the IDs that were pending when it started.
+- Updates come from this repo's GitHub releases (public, no token) with a hand-made updater (`src/main/updater.ts`):
+  Squirrel.Mac needs a Developer ID signature. Integrity rests on GitHub's SHA-256 asset digest over HTTPS plus the
+  bundle ID and version in the unzipped Info.plist; `codesign --verify` cannot help, the packages only carry the
+  linker's ad-hoc signature. Bundles are deleted with `/bin/rm -rf`: Electron's `fs` treats `app.asar` as a folder
+  and its recursive `rm` fails inside a bundle. Tested end to end on 2026-12-07 with local fake releases
+  (0.1.1 → 0.1.2 → 0.1.3 → 0.1.4): "Reiniciar y actualizar", install on quit and cleanup.
 - Packaging: every package is a devDependency and main/preload bundle their deps, so the app ships no node_modules.
 - Look: Cuarto oscuro (dark only). Sizes in the UI use the `t-*` utilities, not `text-<size>`, because Polpo's `cn`
   drops `text-<size>` next to a text color. Buttons use `color='primary'` (bone): Polpo's default gray is invisible

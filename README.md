@@ -39,7 +39,18 @@ pnpm dist      # build + package for macOS: dist/Revelado-<version>-<arch>.dmg a
   and the version's section of `CHANGELOG.md` as its notes.
 
 The package is not signed or notarized: the first time, open it with right click → Abrir (or System Settings →
-Privacy & Security → Abrir igualmente). The icon is `build/icon.png` (made from `build/icon.svg`).
+Privacy & Security → Abrir igualmente).
+
+**Updates** (`src/main/updater.ts`): the installed app looks for a newer release itself (Configuración →
+Actualizaciones, "Buscar actualizaciones automáticamente", on by default: at start and every 6 hours; "Buscar ahora"
+any time). Electron's own updater (Squirrel.Mac) needs a Developer ID signature, so Revelado does it by hand: it
+reads `releases/latest` of this public repo, downloads `Revelado-<version>-<arch>.zip`, checks its size and the
+SHA-256 GitHub publishes for the asset, unzips it next to the installed app with `ditto` and checks its bundle ID
+and version. A strip under the title bar offers "Reiniciar y actualizar"; otherwise the new version replaces the old
+one when the app quits. The replaced bundle is deleted on the next start. If the app cannot write where it is
+installed (opened from the disk image, or a folder owned by another user) it only offers the release page. Only the
+packaged app installs updates. To try it locally, point it at another "latest release" JSON with
+`REVELADO_UPDATE_URL=http://127.0.0.1:8765/latest /path/to/Revelado.app/Contents/MacOS/Revelado`. The icon is `build/icon.png` (made from `build/icon.svg`).
 
 ## Stack
 
@@ -136,6 +147,8 @@ The screens follow the Figma file:
   - **Marca de agua:** width, gap, angle and opacity of the LN tile, with a preview at 50 %. "Aplicar y regenerar"
     uploads the new `lina/watermark`, updates the named transformations and regenerates every photo's versions.
     The values applied are kept in `settings.json` (the defaults are the site's: 30 px, 300 px, −30°, 10 %).
+  - **Actualizaciones:** the installed version, "Buscar actualizaciones automáticamente" and "Buscar ahora" (see
+    CI and releases above).
   - **Publicar** (also in the title bar): signs every size of every photo in Cloudinary, the same URLs the site's
     build would sign, saves them in each photo's `urls` field in Sanity, and calls the Deploy Hook. The site's
     build uses those URLs (lina-nieto, build/photos-plugin.ts), so it no longer needs `CLOUDINARY_URL` once
