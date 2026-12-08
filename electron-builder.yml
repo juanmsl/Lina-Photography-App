@@ -19,5 +19,7 @@ mac:
     - target: zip
       arch: [arm64, x64]
   identity: null
+  # Always with the architecture (electron-builder leaves it out for x64): Revelado-<version>-<arch>.dmg / .zip.
+  artifactName: ${productName}-${version}-${arch}.${ext}
 dmg:
   title: Revelado

@@ -25,6 +25,19 @@ pnpm lint      # ESLint (polpo-eslint-config)
 pnpm dist      # build + package for macOS: dist/Revelado-<version>-<arch>.dmg and .zip
 ```
 
+## CI and releases (GitHub Actions)
+
+- **Checks** (`.github/workflows/checks.yml`): every pull request runs ESLint and `tsc -b`.
+- **Preparar versión** (`prepare-release.yml`): run it by hand from Actions → "Preparar versión" → Run workflow,
+  choosing `patch`, `minor` or `major`. It bumps `package.json`, adds the version's changelog (GitHub's generated
+  notes: the pull requests merged since the last release) at the top of `CHANGELOG.md`, and opens the pull request
+  "Release vX.Y.Z" with that changelog. It needs Settings → Actions → General → "Allow GitHub Actions to create and
+  approve pull requests". That pull request is opened by the workflow's token, so Checks does not run on it; the
+  workflow runs ESLint and `tsc -b` itself first.
+- **Publicar versión** (`release.yml`): merging a `release/vX.Y.Z` pull request builds the packages on macOS
+  (`pnpm dist`) and publishes the GitHub release `vX.Y.Z` with `Revelado-<version>-<arm64|x64>.dmg` and `.zip`
+  and the version's section of `CHANGELOG.md` as its notes.
+
 The package is not signed or notarized: the first time, open it with right click → Abrir (or System Settings →
 Privacy & Security → Abrir igualmente). The icon is `build/icon.png` (made from `build/icon.svg`).
 

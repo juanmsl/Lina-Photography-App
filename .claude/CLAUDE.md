@@ -50,6 +50,8 @@ Electron + electron-vite, React 19, TypeScript, Polpo UI, Tailwind v4. Node 24 a
   `git -c user.name="Juan" -c user.email="juanmsl.pk@gmail.com" commit`.
 - When a piece of work is done and checked, Claude pushes its branch and opens the PR against `main` (Juan's
   standing instruction since 2026-12-07); Juan reviews and merges.
+- Releases: never edit the version in package.json by hand. Actions → "Preparar versión" (patch/minor/major) opens
+  the "Release vX.Y.Z" pull request with the changelog; merging it builds and publishes the GitHub release.
 - Before handing work over: `pnpm lint`, `pnpm exec tsc -b`, `pnpm build`, and screenshots when the UI changes.
 - Never print or commit secrets.
 
