@@ -1,8 +1,8 @@
 # Revelado
 
 Desktop app (macOS) to manage the photos of Lina María Nieto Gómez's portfolio, https://linanieto.com: organize
-them by category and project, edit what the site shows about them, and, in the next iterations, upload them to
-Cloudinary with their versions and publish the site.
+them by category and project, edit what the site shows about them, upload them to Cloudinary with their versions
+and publish the site. It has a single window: closing it quits the app.
 
 - Design: Figma file `vgZil4fQiwJg4EKcjhsOje` ("Revelado — gestor de fotos de Lina"), page "Pantallas".
 - The site: github.com/juanmsl/lina-photography-portfolio (local folder `lina-nieto`). Its content lives in Sanity
@@ -54,14 +54,19 @@ src/
     cloudinary.ts names shared with the site (lina/photos, lina/watermark, lina_*), checks, signed URLs
     sanity.ts     GROQ queries and mutations over HTTP, checks
     library.ts    categories, projects and photos + Cloudinary status and thumbnails; edits
+    create.ts     new projects (always with a cover) and categories
+    arrange.ts    moving photos between projects, covers and gallery order
+    deletion.ts   deleting a photo from Sanity and Cloudinary
     inbox.ts      imported photos: web copies, upload, creation in Sanity, place in a project
+    exif.ts       shot data read from the original file on import
     publish.ts    versions of a photo, regeneration, publishing (signed URLs + Deploy Hook)
     watermark.ts  the LN watermark tile (port of lina-nieto/scripts/cloudinary/watermark.mjs)
   preload/    window.revelado: the only bridge (contextIsolation and sandbox on)
   shared/     api.ts: types and IPC channels shared by both sides
   renderer/   the interface (index.html with a strict CSP)
     src/pages      LibraryPage (01), VersionsPage (02), InboxPage (03), SettingsPage (04)
-    src/components TitleBar, Sidebar, PhotoCard, StatusBadge, Inspector, ProgressPanel, WatermarkCard
+    src/components TitleBar, Sidebar, PhotoCard, StatusBadge, Inspector, dialogs (Dialog and its uses),
+                   ProgressPanel, WatermarkCard; versions/ (02) and settings/ (04)
 ```
 
 ## Settings and secrets
@@ -85,12 +90,20 @@ name and the last digits of the API key.
 
 The screens follow the Figma file:
 
-- **01 · Organizar (library):** every photo, the ones in no project, and the category → project tree. A project
-  shows its photos in the order of its page. Each photo says whether it is in Cloudinary and shows a signed
-  thumbnail (`lina_small`/`lina_thumb`, or `lina_page` for photos without watermark). Search by title, file or
-  place, filter by status, and edit photo, project and category fields; they are saved straight to the published
-  documents in Sanity. A photo without a file in Cloudinary gets "Subir archivo"; one with it, "Reemplazar
-  archivo" and "Ver versiones".
+- **01 · Organizar (library):** every photo, the ones without a file in Cloudinary ("Pendientes de subir"), the
+  ones in no project, and the category → project tree. A project shows its photos in the order of its page. Each
+  photo says whether it is in Cloudinary or "Cambió" (its watermark choice changed after its versions were made;
+  kept on this computer until it is regenerated) and shows a signed thumbnail (`lina_small`/`lina_thumb`, or
+  `lina_page` for photos without watermark). Search by title, file or place (⌘K), filter by status, and edit
+  photo, project and category fields; they are saved straight to the published documents in Sanity. The inspector
+  switches a photo between "Con marca" and "Sin marca"; a photo without a file gets "Subir archivo", one with it
+  "Ver versiones".
+  - **Selección múltiple:** the checkbox of each card, or ⌘/⇧-click. A bar at the bottom moves the selected photos
+    to another project ("Mover a…") or uploads them ("Subir N a Cloudinary": asks for the file of each photo without
+    one and regenerates the "Cambió" ones, after a confirmation, because it spends credits).
+  - **Nuevo proyecto / categoría:** "+ Nuevo proyecto" and the "+" next to Categorías create them in Sanity, at the
+    end of the order. A project is always created with a cover photo: the site's build fails without one.
+  - **Uso del plan:** Cloudinary credits this cycle and the versions stored, at the bottom of the sidebar.
   - **Ubicación** (inspector): the photo's category and project. Choosing another project and "Mover a …" takes the
     photo out of its project (gallery, preview, blue-to-color block) and adds it at the end of the new one's gallery,
     in one Sanity transaction; a photo in no project is added the same way. A project's cover cannot move until
@@ -98,31 +111,36 @@ The screens follow the Figma file:
   - **Orden del proyecto** (project view): drag the gallery photos into a new order and "Guardar orden". The rows
     keep their size (how many photos each has), so the page keeps its rhythm; only which photo goes where changes.
 - **02 · Versiones:** the seven named transformations of a photo: whether it uses each one, its size, weight and
-  status in Cloudinary, a preview of each, "Regenerar versiones" (deletes the generated ones and creates them
-  again) and "Copiar URLs firmadas".
+  status in Cloudinary, a preview of each, links to open or copy each signed URL, "Regenerar versiones" (deletes
+  the generated ones and creates them again), "Reemplazar archivo" and "Copiar URLs firmadas".
 - **03 · Sin organizar:** "Importar fotos" (or drop files on the window) makes a web copy of each photo, like the
   site asks for: JPEG, at most 3000 px on the long side and under 10 MB (Cloudinary's limit on the free plan),
   kept in the app's data folder (`imports/`, listed in `inbox.json`). Give each one a file name (kebab-case,
-  unique), title, description and place, choose a project and "Asignar y subir": the photo goes to Cloudinary as
+  unique), title, description and place, choose a category and a project (or "+ Crear proyecto en …", created with
+  the first photo that uploads as its cover) and "Asignar y subir": the photo goes to Cloudinary as
   `lina/photos/<name>` with its versions generated right away, is created in Sanity as `photo-<key>` and is added
   at the end of the project's gallery (two per row; it becomes the cover if the project has none). A photo whose
   name already exists in Sanity is never uploaded over it. On import the app reads the original file's EXIF
   (the web copy has none): ISO, exposure, aperture, focal length, GPS position and altitude, shown as "Datos de toma"
   and saved with the photo in Sanity (`camera`, `latitude`, `longitude`, `altitude`, in the site's shapes). Progress shows in a panel at the bottom.
+  "Al guardar" can upload without watermark (`lina_page` only); "Solo asignar" remembers the project on this
+  computer without writing to Sanity until the photo uploads.
 - **05 · Eliminar foto:** "Eliminar foto" at the end of the inspector (01) and in the header of 02 opens a
   confirmation that lists what is deleted (the files in Cloudinary, the Sanity document and its place in each
   project). If the photo is a project's cover, a new cover must be chosen first. In one Sanity transaction the
   photo leaves every gallery and preview (rows left empty are dropped), the new cover is set and the document is
   deleted; only then are the original and its versions deleted in Cloudinary (`invalidate`). If that last step
   fails, the app says so: the file is orphaned but the site stays consistent.
-- **04 · Configuración:** the accounts and checks, the watermark and publishing.
+- **04 · Configuración:** the accounts and checks (with a "Verificación" panel and the plan usage), the watermark
+  and publishing.
   - **Marca de agua:** width, gap, angle and opacity of the LN tile, with a preview at 50 %. "Aplicar y regenerar"
     uploads the new `lina/watermark`, updates the named transformations and regenerates every photo's versions.
     The values applied are kept in `settings.json` (the defaults are the site's: 30 px, 300 px, −30°, 10 %).
   - **Publicar** (also in the title bar): signs every size of every photo in Cloudinary, the same URLs the site's
     build would sign, saves them in each photo's `urls` field in Sanity, and calls the Deploy Hook. The site's
     build uses those URLs (lina-nieto, build/photos-plugin.ts), so it no longer needs `CLOUDINARY_URL` once
-    everything is published from here.
+    everything is published from here. Editing or uploading never publishes by itself: every Sanity change is
+    counted until the next successful deploy, and the button shows "Publicar · N cambios" in gold.
 
 ## Next
 
