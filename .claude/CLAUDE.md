@@ -3,9 +3,10 @@
 Desktop app (Electron, macOS) to manage the photos of Lina Nieto's portfolio. Juan designs and develops it. It edits
 the content of https://linanieto.com, whose repo is `lina-nieto` (github.com/juanmsl/lina-photography-portfolio).
 
-- Figma: file `vgZil4fQiwJg4EKcjhsOje`, page "Pantallas" (01 Organizar, 02 Versiones, 03 Sin organizar,
-  04 Configuración, 05 Eliminar foto — confirmación, and the frame "Diálogo · si la foto es portada"; a second row
-  with 01, 04 and 05 "— tema claro") and "Recursos" (components and the color variables "Revelado · color", with
+- Figma: file `vgZil4fQiwJg4EKcjhsOje`, page "Pantallas" (01 Organizar, 02 Detalle de la foto, 03 Sin
+  organizar, 04 Configuración, 05 Eliminar foto — confirmación, the frame "Diálogo · si la foto es portada", "01 ·
+  Organizar — aviso de actualización" and "03 · Nombre del archivo — estados"; the "— tema claro" copies of 01, 02,
+  04, 05 and the update banner) and "Recursos" (components and the color variables "Revelado · color", with
   the modes "Cuarto oscuro" and "Cuarto claro").
 - Read `README.md` first: commands, structure, settings, what exists and what is next.
 - `.claude/skills/polpo`: how to use the Polpo UI library (copied from lina-nieto). Use it for all UI, never another kit.
@@ -33,6 +34,8 @@ the content of https://linanieto.com, whose repo is `lina-nieto` (github.com/jua
 - Light theme built (2026-12-08, `feat/light-theme`): "Cambiar tema" in the title bar, macOS appearance at start,
   light palette in `index.css`. Checked with screenshots of 01, 04 and 05 in both themes (dev app; following a
   live macOS change was not tried, it needs changing the system appearance).
+- Next to build: **02 · Detalle de la foto** (designed in Figma 2026-12-08, not built yet; see Decisions → Photo
+  detail). Today's 02 is still "Versiones".
 - Open questions: signing and notarizing (needs Juan's Apple Developer ID); what the site shows for a category
   without projects; whether 03 should also add photos at the start of a gallery; the Figma items with no backing
   yet (Strict transformations and API key rows in Verificación, "Las fotos nuevas llegan con marca", the Versiones
@@ -116,6 +119,31 @@ Electron + electron-vite, React 19, TypeScript, Polpo UI, Tailwind v4. Node 24 a
   and its recursive `rm` fails inside a bundle. Tested end to end on 2026-12-07 with local fake releases
   (0.1.1 → 0.1.2 → 0.1.3 → 0.1.4): "Reiniciar y actualizar", install on quit and cleanup.
 - Packaging: every package is a devDependency and main/preload bundle their deps, so the app ships no node_modules.
+- Photo detail (Figma "02 · Detalle de la foto", designed 2026-12-08, not built yet). 02 stops being only the
+  versions of a photo and becomes its detail page: everything about the photo, editable, plus its versions.
+  - Header unchanged: route, title with the place in serif, status pill and "Subida el … · N de 7 versiones
+    listas", and "Eliminar foto", "Reemplazar archivo", "Regenerar versiones".
+  - Left column (400 px): the preview, the file box (Original, public_id, Archivo) and a new "Datos de toma" box
+    (the same facts as `ShotFacts`: ISO, Exposición, Apertura, Distancia focal, Posición, Altitud).
+  - Right column: a new card "Datos de la foto" (serif "lo que muestra linanieto.com", `Sanity · photo-<key>` on the
+    right) above the existing "Versiones" card. Two columns inside the card:
+    - Ubicación (Categoría, Proyecto, "Usar como portada de …": reuse `PhotoPlace`) and Marca de agua (the Con/Sin
+      marca `Segmented` and its "Cambió" note).
+    - Datos para el sitio: Título, Descripción (alt), Lugar + Altitud, "Foto provisional" (the same fields and
+      rules as the inspector's `EditForm`).
+    - Footer: gold dot with "N cambios sin guardar" (only when dirty), "Descartar" (text) and "Guardar en Sanity"
+      (primary solid, check icon), disabled while nothing changed. Same save path as the inspector (changed fields
+      only, `useChangedFields`).
+  - No version tabs over the preview any more (they repeated the table and "Original" showed no image): remove the
+    tab list and `FEATURED` from `components/versions/VersionPreview.tsx`. A click on a table row chooses what the
+    preview shows (the row stays highlighted); the default is `lina_thumb`, or `lina_page` for a photo without
+    watermark. The label over the preview starts with that version's name: "lina_thumb · marca de agua · 40 % ·
+    mosaico −30°".
+  - Share the photo form between the inspector (01) and 02 instead of duplicating it; both stay editable. In 01 the
+    inspector button "Ver versiones" becomes "Ver detalle", and the photo card's double click opens 02 · Detalle de
+    la foto (only photos in Cloudinary, as now).
+  - The page scrolls (the Figma frame is 1217 px tall). Check it in both themes, and check that saving in 02 updates
+    the library and the inspector without reloading.
 - Theme (designed and built 2026-12-08). Figma: the variable mode "Cuarto claro", the component
   "Cambiar tema" (Recursos) in every title bar, and the light copies of 01, 04 and 05.
   - Control: an icon button in the title bar, just before Configuración (34 px, 6 px radius, border, like the
