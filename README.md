@@ -75,9 +75,9 @@ src/
   preload/    window.revelado: the only bridge (contextIsolation and sandbox on)
   shared/     api.ts: types and IPC channels shared by both sides
   renderer/   the interface (index.html with a strict CSP)
-    src/pages      LibraryPage (01), VersionsPage (02), InboxPage (03), SettingsPage (04)
-    src/components TitleBar, Sidebar, PhotoCard, StatusBadge, Inspector, dialogs (Dialog and its uses),
-                   ProgressPanel, WatermarkCard; versions/ (02) and settings/ (04)
+    src/pages      LibraryPage (01), PhotoDetailPage (02), InboxPage (03), SettingsPage (04)
+    src/components TitleBar, Sidebar, PhotoCard, StatusBadge, Inspector, EditForm and PhotoForm (shared by 01 and
+                   02), dialogs (Dialog and its uses), ProgressPanel, WatermarkCard; versions/ (02) and settings/ (04)
 ```
 
 ## Settings and secrets
@@ -103,13 +103,13 @@ The screens follow the Figma file:
 
 - **01 · Organizar (library):** every photo, the ones without a file in Cloudinary ("Pendientes de subir"), the
   ones in no project, and the category → project tree (each category folds like an accordion with its caret; the name opens it). A project
-  shows its photos in the order of its page. A double click on a photo in Cloudinary opens its versions (02). Each
+  shows its photos in the order of its page. A double click on a photo in Cloudinary opens its detail (02). Each
   photo says whether it is in Cloudinary or "Cambió" (its watermark choice changed after its versions were made;
   kept on this computer until it is regenerated) and shows a signed thumbnail (`lina_small`/`lina_thumb`, or
   `lina_page` for photos without watermark). Search by title, file or place (⌘K), filter by status, and edit
   photo, project and category fields; they are saved straight to the published documents in Sanity. The inspector
   switches a photo between "Con marca" and "Sin marca"; a photo without a file gets "Subir archivo", one with it
-  "Ver versiones".
+  "Ver detalle".
   - **Selección múltiple:** the checkbox of each card, or ⌘/⇧-click. A bar at the bottom moves the selected photos
     to another project ("Mover a…") or uploads them ("Subir N a Cloudinary": asks for the file of each photo without
     one and regenerates the "Cambió" ones, after a confirmation, because it spends credits).
@@ -122,9 +122,17 @@ The screens follow the Figma file:
     another photo is its cover: "Usar como portada de …" sets it.
   - **Orden del proyecto** (project view): drag the gallery photos into a new order and "Guardar orden". The rows
     keep their size (how many photos each has), so the page keeps its rhythm; only which photo goes where changes.
-- **02 · Versiones:** the seven named transformations of a photo: whether it uses each one, its size, weight and
-  status in Cloudinary, a preview of each, links to open or copy each signed URL, "Regenerar versiones" (deletes
-  the generated ones and creates them again), "Reemplazar archivo" and "Copiar URLs firmadas".
+- **02 · Detalle de la foto:** everything about one photo, editable, plus its versions. The page scrolls.
+  - Left: the preview of the chosen version (its label starts with the version's name), the file box (Original,
+    public_id, Archivo) and "Datos de toma".
+  - "Datos de la foto": Ubicación (move it, "Usar como portada de …") and Marca de agua, saved right away, and the
+    same "Datos para el sitio" form as the inspector, saved with "Guardar en Sanity" (only the changed fields; the
+    footer counts the unsaved changes). Saving updates the library, so 01 shows it without reloading.
+  - "Versiones": the seven named transformations: whether the photo uses each one, its size, weight and status in
+    Cloudinary, and links to open or copy each signed URL. A click on a row (or Enter) shows it in the preview;
+    the default is `lina_thumb`, or `lina_page` for a photo without watermark.
+  - Header: "Eliminar foto", "Reemplazar archivo" and "Regenerar versiones" (deletes the generated ones and creates
+    them again); "Copiar URLs firmadas" and "Generar" in the versions card.
 - **03 · Sin organizar:** "Importar fotos" (or drop files on the window) makes a web copy of each photo, like the
   site asks for: JPEG, at most 3000 px on the long side and under 10 MB (Cloudinary's limit on the free plan),
   kept in the app's data folder (`imports/`, listed in `inbox.json`). Give each one a file name (kebab-case,
@@ -163,9 +171,4 @@ The screens follow the Figma file:
 
 ## Next
 
-- **02 · Detalle de la foto** (designed in Figma): 02 becomes the photo's detail page. Next to the preview, the file
-  data and "Datos de toma"; on the right, an editable "Datos de la foto" card (Ubicación, Marca de agua, Título,
-  Descripción, Lugar, Altitud, Provisional, "Guardar en Sanity") above the versions table. The version tabs over
-  the preview go away: a click on a table row chooses the preview. In 01, "Ver versiones" becomes "Ver detalle".
-  Details in `.claude/CLAUDE.md` → Decisions → Photo detail.
 - Sign and notarize the app with an Apple Developer ID.

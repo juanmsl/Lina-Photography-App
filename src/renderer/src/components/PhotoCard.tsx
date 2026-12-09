@@ -29,7 +29,7 @@ export const PhotoCard = ({ photo, checked, focused, onSelect, onToggle, onOpen 
       onClick={onSelect}
       onDoubleClick={onOpen}
       aria-pressed={focused}
-      title={onOpen ? `${photo.title} · doble clic para ver sus versiones` : photo.title}
+      title={onOpen ? `${photo.title} · doble clic para ver su detalle` : photo.title}
       className='flex min-w-0 flex-col gap-2 text-left'
     >
       <div

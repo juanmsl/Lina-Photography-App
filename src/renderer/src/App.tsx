@@ -10,8 +10,8 @@ import { Sidebar } from './components/Sidebar';
 import { TitleBar } from './components/TitleBar';
 import { InboxPage } from './pages/InboxPage';
 import { LibraryPage } from './pages/LibraryPage';
+import { PhotoDetailPage } from './pages/PhotoDetailPage';
 import { SettingsPage } from './pages/SettingsPage';
-import { VersionsPage } from './pages/VersionsPage';
 import { UpdateBanner } from './updates/UpdateBanner';
 
 import type { View } from './status';
@@ -25,7 +25,7 @@ export const App = () => {
   const [inbox, setInbox] = useState<Array<InboxItem>>([]);
   const [load, setLoad] = useState<Load>({ status: 'idle' });
   const [view, setView] = useState<View>({ kind: 'all' });
-  const [versionsKey, setVersionsKey] = useState<string | null>(null);
+  const [detailKey, setDetailKey] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [publishing, setPublishing] = useState(false);
@@ -98,7 +98,7 @@ export const App = () => {
 
     setLibrary(next);
     setToDelete(null);
-    setVersionsKey(null);
+    setDetailKey(null);
     setNotice(
       cloudinaryError
         ? {
@@ -111,7 +111,7 @@ export const App = () => {
 
   const importPhotos = async () => {
     setSettingsOpen(false);
-    setVersionsKey(null);
+    setDetailKey(null);
     setView({ kind: 'inbox' });
 
     try {
@@ -147,12 +147,12 @@ export const App = () => {
   };
 
   const changeView = (next: View) => {
-    setVersionsKey(null);
+    setDetailKey(null);
     setView(next);
   };
 
   const showSettings = settingsOpen || (settings !== null && !configured);
-  const versionsPhoto = versionsKey ? (library?.photos.find(p => p.key === versionsKey) ?? null) : null;
+  const detailPhoto = detailKey ? (library?.photos.find(p => p.key === detailKey) ?? null) : null;
 
   let content;
 
@@ -188,12 +188,14 @@ export const App = () => {
         </div>
       </main>
     );
-  } else if (library && versionsPhoto) {
+  } else if (library && detailPhoto) {
     content = (
-      <VersionsPage
-        photo={versionsPhoto}
+      <PhotoDetailPage
+        photo={detailPhoto}
         library={library}
-        onBack={() => setVersionsKey(null)}
+        onBack={() => setDetailKey(null)}
+        onSave={save}
+        viewed={view.kind === 'project' ? (library.projects.find(p => p._id === view.id) ?? null) : null}
         setLibrary={setLibrary}
         onDelete={setToDelete}
       />
@@ -208,7 +210,7 @@ export const App = () => {
         view={view}
         search={search}
         onSave={save}
-        onOpenVersions={photo => setVersionsKey(photo.key)}
+        onOpenDetail={photo => setDetailKey(photo.key)}
         onUploadFile={uploadFile}
         onDelete={setToDelete}
         onLibrary={setLibrary}
@@ -259,7 +261,7 @@ export const App = () => {
           <Sidebar
             library={library}
             inboxCount={inbox.length}
-            view={versionsKey ? { kind: 'all' } : view}
+            view={detailKey ? { kind: 'all' } : view}
             setView={changeView}
             usage={usage}
             onNewCategory={() => setNewCategory(true)}
