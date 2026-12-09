@@ -3,13 +3,13 @@ import markSvg from './assets/watermark.svg?raw';
 import type { WatermarkSettings } from '../shared/api';
 
 /**
- * The watermark tile, ported from lina-nieto/scripts/cloudinary/watermark.mjs:
- * the LN mark (assets/watermark.svg, a copy of lina-nieto/public/watermark.svg)
+ * The watermark tile (first ported from the site's setup script, which no longer
+ * exists; this is now the only implementation): the LN mark (assets/watermark.svg, a copy of lina-nieto/public/watermark.svg)
  * `width` px wide, rotated `angle` degrees, repeated as a grid with `gap` px of
  * empty space between neighboring marks, at `opacity` %. Sizes are exact
  * pixels inside every delivered image.
  */
-/** The values the site was set up with (lina-nieto, scripts/cloudinary/watermark.mjs). */
+/** The values the site was first set up with. */
 export const DEFAULT_WATERMARK: WatermarkSettings = { width: 30, gap: 300, angle: -30, opacity: 10 };
 
 type Point = [number, number];

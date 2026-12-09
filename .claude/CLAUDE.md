@@ -81,8 +81,10 @@ Electron + electron-vite, React 19, TypeScript, Polpo UI, Tailwind v4. Node 24 a
 - Security: contextIsolation and sandbox on, preload built as CommonJS, strict CSP (images only from
   res.cloudinary.com), external links open in the browser and only for https.
 - Publishing: the app signs every photo's URLs into Sanity (`urls`, same shape as the site's PhotoUrls) and calls the
-  Vercel Deploy Hook (a secret). The watermark tile code is a port of the site's watermark.mjs and must give the same
-  tile size for the same settings.
+  Vercel Deploy Hook (a secret). The site only serves those URLs: since 2026-12-09 lina-nieto has no Cloudinary
+  scripts, dependency or CLOUDINARY_URL, and its build fails if a photo has no `urls`. Everything in Cloudinary
+  (transformations, watermark, uploads, versions, signing) is this app's job, and `watermark.ts` is the only
+  implementation of the tile.
 - Uploads: web copy (JPEG, ≤ 3000 px, < 10 MB) made with Electron's nativeImage; never upload over a file name that
   already exists in Sanity.
 - Deleting a photo (Figma "05 · Eliminar foto — confirmación" and "Diálogo · si la foto es portada"):

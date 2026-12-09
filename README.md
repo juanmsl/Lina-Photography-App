@@ -71,7 +71,7 @@ src/
     inbox.ts      imported photos: web copies, upload, creation in Sanity, place in a project
     exif.ts       shot data read from the original file on import
     publish.ts    versions of a photo, regeneration, publishing (signed URLs + Deploy Hook)
-    watermark.ts  the LN watermark tile (port of lina-nieto/scripts/cloudinary/watermark.mjs)
+    watermark.ts  the LN watermark tile (the only implementation; the site no longer has one)
   preload/    window.revelado: the only bridge (contextIsolation and sandbox on)
   shared/     api.ts: types and IPC channels shared by both sides
   renderer/   the interface (index.html with a strict CSP)

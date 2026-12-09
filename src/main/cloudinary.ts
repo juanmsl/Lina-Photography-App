@@ -10,8 +10,8 @@ import { watermarkGeometry, watermarkTileSvg } from './watermark';
 import type { CheckResult, PhotoUrls, PlanUsage, VersionInfo, WatermarkSettings } from '../shared/api';
 
 /**
- * Cloudinary, with the same names the site uses (lina-nieto,
- * scripts/cloudinary/config.mjs): originals in lina/photos/<name> as
+ * Cloudinary. The app is the only thing that sets it up (the site's own setup
+ * scripts were removed on 2026-12-09): originals in lina/photos/<name> as
  * `authenticated` assets, the watermark tile in lina/watermark and the seven
  * named transformations lina_*, the only versions that can be delivered
  * (Strict transformations).
@@ -51,7 +51,7 @@ export const VERSION_USE: Record<TransformationName, string> = {
   lina_view: 'Vista ampliada /foto/:n',
 };
 
-/** The definition of every named transformation for a watermark (same strings as the site's config.mjs). */
+/** The definition of every named transformation for a watermark (the first ones came from the site's former setup script). */
 export const transformationsFor = (watermark: WatermarkSettings): Record<TransformationName, string> => {
   const { tile } = watermarkGeometry(watermark);
   const tiled = `l_${WATERMARK_ID.replace(/\//g, ':')}/c_scale,w_${tile.width}/o_${watermark.opacity}/fl_layer_apply,fl_tiled`;
