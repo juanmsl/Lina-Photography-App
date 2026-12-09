@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { LuDroplet, LuRefreshCw } from 'react-icons/lu';
 
 import { api } from '../api';
+import { useScrim } from '../theme';
 
 import { ReadOnlyField, SettingsCard } from './settings/SettingsCard';
 
@@ -64,6 +65,7 @@ const SliderRow = ({ name, label, value, display, min, max, step, setValue }: Sl
  * confirmation.
  */
 export const WatermarkCard = ({ id = 'marca-de-agua', settings, library, onApplied }: Props) => {
+  const scrim = useScrim();
   const [values, setValues] = useState<WatermarkSettings>(settings.watermark);
   const [tile, setTile] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -113,9 +115,9 @@ export const WatermarkCard = ({ id = 'marca-de-agua', settings, library, onAppli
       <div className='flex items-start gap-[1.125rem]'>
         <div
           aria-label='Vista previa de la marca de agua, detalle de una foto al 50 %'
-          className='relative h-[13.125rem] w-[10.625rem] shrink-0 overflow-hidden rounded-lg bg-ink'
+          className='relative h-[13.125rem] w-[10.625rem] shrink-0 overflow-hidden rounded-lg bg-photo-ink'
         >
-          <div className='absolute inset-0 bg-linear-160 from-gold/80 to-gold/15 to-77%' />
+          <div className='absolute inset-0 bg-linear-160 from-photo-gold/80 to-photo-gold/15 to-77%' />
           {tile && size && (
             <div
               className='absolute inset-0'
@@ -205,6 +207,7 @@ export const WatermarkCard = ({ id = 'marca-de-agua', settings, library, onAppli
         </Button>
       </div>
       <ConfirmationModal
+        {...scrim}
         isOpen={confirming}
         onClose={() => setConfirming(false)}
         title='¿Aplicar la nueva marca de agua?'

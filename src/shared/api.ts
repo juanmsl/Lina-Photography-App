@@ -220,6 +220,9 @@ export type DeleteResult = { library: Library; cloudinaryError: string | null };
 
 export type PublishResult = { signed: number; withoutFile: number; deployed: boolean; publishedAt: string };
 
+/** Cuarto oscuro or Cuarto claro. */
+export type Theme = 'dark' | 'light';
+
 /** Where the app is with updates from the GitHub releases. */
 export type UpdateState =
   | { stage: 'idle' }
@@ -309,6 +312,12 @@ export type ReveladoApi = {
   /** Opens the page of the newer release (to download it by hand). */
   openRelease: () => Promise<void>;
 
+  /**
+   * Overrides the macOS appearance until the app closes (it is not saved). The window learns the result through
+   * `prefers-color-scheme`.
+   */
+  setTheme: (theme: Theme) => Promise<void>;
+
   /** Subscribes to progress messages; returns the unsubscribe function. */
   onProgress: (listener: (progress: Progress) => void) => () => void;
   /** Subscribes to update status changes; returns the unsubscribe function. */
@@ -350,6 +359,7 @@ export const CHANNELS = {
   setAutoUpdate: 'update:auto',
   installUpdate: 'update:install',
   openRelease: 'update:open-release',
+  setTheme: 'theme:set',
   onProgress: 'progress',
   onUpdateStatus: 'update:changed',
 } as const satisfies Record<keyof ReveladoApi, string>;

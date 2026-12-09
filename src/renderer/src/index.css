@@ -11,9 +11,9 @@
 @import "@fontsource/geist-mono/500.css";
 
 /*
- * Cuarto oscuro, the palette of Lina's site (lina-nieto, src/index.css), dark
- * only. Values match the Figma file of the app (vgZil4fQiwJg4EKcjhsOje,
- * variables "Revelado · color").
+ * Cuarto oscuro, the palette of Lina's site (lina-nieto, src/index.css). Values
+ * match the Figma file of the app (vgZil4fQiwJg4EKcjhsOje, variables "Revelado ·
+ * color", mode "Cuarto oscuro"). Cuarto claro overrides them below.
  *
  * `static`: Polpo's components read these tokens from inline styles (e.g.
  * --solid-text: var(--color-primary-foreground)), which Tailwind cannot see, so
@@ -31,6 +31,11 @@
   --color-prussian: #5b8fc0;
   --color-moss: #7fae7a;
   --color-coral: #e07a6a;
+  /* Behind dialogs (Figma overlay/scrim): dark in both themes, so never --color-ink. Its opacity is in theme.ts. */
+  --color-scrim: #0a0a0b;
+  /* The watermark preview stands for a photo: the same in both themes. */
+  --color-photo-ink: #0a0a0b;
+  --color-photo-gold: #c49a4e;
 
   /* Polpo surfaces and text */
   --color-background: var(--color-ink);
@@ -77,6 +82,86 @@
   --text-body: 0.8125rem;
   --text-label: 0.8125rem;
   --text-small: 0.6875rem;
+}
+
+/*
+ * Cuarto claro (Figma mode "Cuarto claro"): the bone becomes the paper and the
+ * black the ink, as in the site's light theme. It follows macOS: the main
+ * process sets nativeTheme.themeSource ('system', or the "Cambiar tema" choice)
+ * and Chromium updates prefers-color-scheme, so no attribute is needed and
+ * nothing flashes on start. Every token that is a literal hex above is
+ * overridden here (the color-mix scales follow by themselves). Gold, blue,
+ * green and coral are darker to keep their contrast on light paper.
+ */
+@media (prefers-color-scheme: light) {
+  :root {
+    --color-ink: #f2efea;
+    --color-charcoal: #e7e2da;
+    --color-raised: #ddd7ce;
+    --color-graphite: #d3ccc1;
+    --color-bone: #0a0a0b;
+    --color-ash: #55555b;
+    --color-smoke: #7c7c82;
+    --color-gold: #8f6a28;
+    --color-prussian: #3e6f9e;
+    --color-moss: #4a7a46;
+    --color-coral: #b4503d;
+
+    /* primary: ink (filled ink with paper text) */
+    --color-primary: #0a0a0b;
+    --color-primary-50: #e7e2da;
+    --color-primary-200: #d3ccc1;
+    --color-primary-300: #2a2a2e;
+    --color-primary-400: #0a0a0b;
+    --color-primary-500: #0a0a0b;
+    --color-primary-600: #0a0a0b;
+    --color-primary-700: #0a0a0b;
+    --color-primary-foreground: #f2efea;
+    /* gold filled with paper text ("Subir N a Cloudinary") */
+    --color-accent: #8f6a28;
+    --color-accent-foreground: #f2efea;
+    --color-active: #4a7a46;
+    --color-info: #0a0a0b;
+    --color-info-500: #0a0a0b;
+    --color-alert: #b4503d;
+    --color-alert-400: #b4503d;
+    --color-alert-500: #b4503d;
+    /* coral filled with paper text ("Eliminar foto") */
+    --color-alert-foreground: #f2efea;
+
+    /*
+     * Polpo draws disabled buttons, switches and tooltips with Tailwind's gray
+     * scale, which is blue on light paper: warm grays from the palette instead.
+     */
+    --color-gray-50: #f2efea;
+    --color-gray-100: #e7e2da;
+    --color-gray-200: #ddd7ce;
+    --color-gray-300: #d3ccc1;
+    --color-gray-400: #a8a29a;
+    --color-gray-500: #7c7c82;
+    --color-gray-600: #55555b;
+    --color-gray-700: #3a3a3f;
+    --color-gray-800: #2a2a2e;
+    --color-gray-900: #151517;
+  }
+
+  /* Disabled solid buttons: Polpo puts gray-100 text on gray-300, unreadable on light paper. */
+  .polpo-button.solid:disabled {
+    color: var(--color-smoke);
+  }
+}
+
+/* "Cambiar tema" crossfades the two rooms (see theme.ts); without motion it switches at once. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 180ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
 }
 
 /*

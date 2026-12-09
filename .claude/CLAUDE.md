@@ -30,7 +30,9 @@ the content of https://linanieto.com, whose repo is `lina-nieto` (github.com/jua
   `formState.isDirty`/`dirtyFields`. Theme tokens go in `@theme static` (Polpo reads them from inline styles).
 - App data while testing: `~/Library/Application Support/lina-revelado-app/` (settings.json, secrets.json,
   inbox.json, imports/). Deleting the folder resets the app; the secrets are then asked again.
-- Next to build: **light theme** (designed in Figma, not built yet; see Decisions → Theme).
+- Light theme built (2026-12-08, `feat/light-theme`): "Cambiar tema" in the title bar, macOS appearance at start,
+  light palette in `index.css`. Checked with screenshots of 01, 04 and 05 in both themes (dev app; following a
+  live macOS change was not tried, it needs changing the system appearance).
 - Open questions: signing and notarizing (needs Juan's Apple Developer ID); what the site shows for a category
   without projects; whether 03 should also add photos at the start of a gallery; the Figma items with no backing
   yet (Strict transformations and API key rows in Verificación, "Las fotos nuevas llegan con marca", the Versiones
@@ -114,7 +116,7 @@ Electron + electron-vite, React 19, TypeScript, Polpo UI, Tailwind v4. Node 24 a
   and its recursive `rm` fails inside a bundle. Tested end to end on 2026-12-07 with local fake releases
   (0.1.1 → 0.1.2 → 0.1.3 → 0.1.4): "Reiniciar y actualizar", install on quit and cleanup.
 - Packaging: every package is a devDependency and main/preload bundle their deps, so the app ships no node_modules.
-- Theme (designed 2026-12-08, not built yet). Figma: the variable mode "Cuarto claro", the component
+- Theme (designed and built 2026-12-08). Figma: the variable mode "Cuarto claro", the component
   "Cambiar tema" (Recursos) in every title bar, and the light copies of 01, 04 and 05.
   - Control: an icon button in the title bar, just before Configuración (34 px, 6 px radius, border, like the
     gear). Dark shows the sun, aria-label and Tooltip "Encender la luz"; light shows the moon, "Apagar la luz";
@@ -137,7 +139,12 @@ Electron + electron-vite, React 19, TypeScript, Polpo UI, Tailwind v4. Node 24 a
     prussian `#3e6f9e`, moss `#4a7a46`, coral `#b4503d`; primary → `#0a0a0b` with foreground `#f2efea`;
     alert-foreground `#f2efea`. The darker gold, coral, blue and green keep the contrast on light paper.
   - The scrim behind dialogs is its own token (Figma `overlay/scrim`): `#0a0a0b` at 72 % in dark and 50 % in
-    light. It stays dark in both themes, so it must not use `--color-ink`.
+    light. It stays dark in both themes, so it must not use `--color-ink`. Built as `--color-scrim` plus `useScrim()`
+    (theme.ts), passed to every Modal/ConfirmationModal: Polpo's backdrop takes its opacity as a number.
+  - Built extras: in light, Tailwind's gray scale (Polpo's disabled buttons, switches, tooltips) is remapped to warm
+    grays and `--color-accent-foreground` is paper (gold buttons with light text, as in Figma). The watermark
+    preview uses `--color-photo-ink`/`--color-photo-gold`, which never change. `toggleTheme()` crossfades with a
+    view transition (180 ms) unless prefers-reduced-motion.
   - Chips and checkboxes over photos (`bg-ink/80`, `bg-ink/55`) follow the theme, as in the Figma light frames.
     Photos and the watermark preview never change. The macOS traffic lights are native (`hiddenInset`).
   - Switch instantly; at most a short crossfade with a view transition, skipped with prefers-reduced-motion.

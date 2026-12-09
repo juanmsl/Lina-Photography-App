@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useFormContext } from 'react-hook-form';
 import { LuKey, LuLock, LuRefreshCw, LuSun, LuX } from 'react-icons/lu';
 
+import { useScrim } from '../../theme';
 import { Pill } from '../StatusBadge';
 
 import { ReadOnlyField, SettingsCard } from './SettingsCard';
@@ -39,6 +40,7 @@ const usageDetail = (usage: PlanUsage) =>
 /** Configuración → Cuenta de Cloudinary, with the results of "Probar conexión" on the right. */
 export const CloudinaryCard = ({ id, settings, check, usage, onForget }: Props) => {
   const { setValue } = useFormContext<Required<SettingsInput>>();
+  const scrim = useScrim();
   const [replacing, setReplacing] = useState(false);
   const [forgetting, setForgetting] = useState(false);
   const { saved, hint } = settings.cloudinary;
@@ -135,6 +137,7 @@ export const CloudinaryCard = ({ id, settings, check, usage, onForget }: Props) 
         />
       </div>
       <ConfirmationModal
+        {...scrim}
         isOpen={forgetting}
         onClose={() => setForgetting(false)}
         title='¿Desconectar Cloudinary?'
