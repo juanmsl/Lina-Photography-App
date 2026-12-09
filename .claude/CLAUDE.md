@@ -114,15 +114,19 @@ Electron + electron-vite, React 19, TypeScript, Polpo UI, Tailwind v4. Node 24 a
     gear). Dark shows the sun, aria-label and Tooltip "Encender la luz"; light shows the moon, "Apagar la luz";
     `aria-pressed` is true in light. Same wording as the site's light switch. The icon is lucide's moon (react-icons
     `LuMoon`, `LuSun`).
-  - Dark is the default and the macOS appearance is ignored on purpose, like the site. The choice is saved in
-    settings.json (`theme: 'dark' | 'light'`) through IPC, so it survives restarts.
-  - No flash on start: the main process reads the theme before creating the window, sets `backgroundColor`
-    (`#0a0a0b` / `#f2efea`) and `nativeTheme.themeSource` (so native menus and dialogs match), and passes it to
-    the renderer (for example `additionalArguments` read by the preload) so `<html data-theme='light'>` is set
-    before React renders. Changing it updates `data-theme`, `backgroundColor` and `themeSource` at once.
-  - CSS: keep `@theme static` for dark and add `:root[data-theme='light']` overriding the palette and every Polpo
-    token that is a literal hex (the primary scale, primary-foreground, info, alert, alert-foreground), the same way
-    lina-nieto's `src/index.css` does. Light values (Figma "Cuarto claro"): ink `#f2efea`, charcoal `#e7e2da`,
+  - The app always starts in the macOS appearance (Juan's choice, 2026-12-08; unlike the site, which starts dark),
+    and follows it live if macOS changes while it is open. The button overrides it for the rest of that session;
+    the choice is not saved, so the next start follows macOS again.
+  - Mechanism: `nativeTheme.themeSource` is the single source. It starts as `'system'`; the button asks the main
+    process over IPC to set it to `'light'` or `'dark'`. Chromium then updates `prefers-color-scheme` by itself, so
+    the CSS only needs the media query (no `data-theme`, no flash on start, native menus and dialogs match). The
+    main process sets the window `backgroundColor` (`#0a0a0b` / `#f2efea`) from `nativeTheme.shouldUseDarkColors`
+    when creating it and on `nativeTheme`'s `updated` event, and the renderer reads the current theme for the icon
+    and `aria-pressed` with `matchMedia('(prefers-color-scheme: light)')`.
+  - CSS: keep `@theme static` for dark and add `@media (prefers-color-scheme: light) { :root { … } }` overriding the
+    palette and every Polpo
+    token that is a literal hex (the primary scale, primary-foreground, info, alert, alert-foreground), with the
+    same values as lina-nieto's `src/index.css` light theme where they overlap. Light values (Figma "Cuarto claro"): ink `#f2efea`, charcoal `#e7e2da`,
     raised `#ddd7ce`, graphite `#d3ccc1`, bone `#0a0a0b`, ash `#55555b`, smoke `#7c7c82`, gold `#8f6a28`,
     prussian `#3e6f9e`, moss `#4a7a46`, coral `#b4503d`; primary → `#0a0a0b` with foreground `#f2efea`;
     alert-foreground `#f2efea`. The darker gold, coral, blue and green keep the contrast on light paper.
@@ -132,7 +136,7 @@ Electron + electron-vite, React 19, TypeScript, Polpo UI, Tailwind v4. Node 24 a
     Photos and the watermark preview never change. The macOS traffic lights are native (`hiddenInset`).
   - Switch instantly; at most a short crossfade with a view transition, skipped with prefers-reduced-motion.
   - Check every screen and dialog in both themes before handing it over (screenshots of each).
-- Look: Cuarto oscuro by default, Cuarto claro as the light theme. Sizes in the UI use the `t-*` utilities, not `text-<size>`, because Polpo's `cn`
+- Look: Cuarto oscuro and Cuarto claro, following macOS. Sizes in the UI use the `t-*` utilities, not `text-<size>`, because Polpo's `cn`
   drops `text-<size>` next to a text color. Buttons use `color='primary'` (bone): Polpo's default gray is invisible
   on this background. Destructive actions use the Figma Botón variant "Peligro": coral fill with ink text
   (Polpo `color='alert'`), and a text button in coral when it only opens a confirmation.
