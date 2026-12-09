@@ -4,6 +4,7 @@ import { LuFolder, LuLayers, LuLock, LuSun, LuTrash2 } from 'react-icons/lu';
 
 import { api } from '../api';
 import { projectsWith } from '../status';
+import { useScrim } from '../theme';
 
 import type { DeleteResult, Library, Photo, Project } from '../../../shared/api';
 
@@ -47,6 +48,7 @@ export const DeletePhotoDialog = ({ photo, library, isOpen, onClose, onDeleted }
   const usedIn = projectsWith(library, photo.key);
   const coverOf = usedIn.filter(p => p.coverKey === photo.key);
   const photoByKey = new Map(library.photos.map(p => [p.key, p]));
+  const scrim = useScrim();
   const [covers, setCovers] = useState<Record<string, string>>({});
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -91,7 +93,7 @@ export const DeletePhotoDialog = ({ photo, library, isOpen, onClose, onDeleted }
       isOpen={isOpen}
       onClose={close}
       position='center'
-      backdrop='opaque'
+      {...scrim}
       /*
        * Only Cancelar or Escape close it: the cover select's menu lives outside the modal, so a click on it
        * would count as a click outside.

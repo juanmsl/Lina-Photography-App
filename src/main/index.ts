@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 
-import { BrowserWindow, app, clipboard, ipcMain, shell } from 'electron';
+import { BrowserWindow, app, clipboard, ipcMain, nativeTheme, shell } from 'electron';
 
 import {
   CHANNELS,
@@ -10,6 +10,7 @@ import {
   type NewProject,
   type Progress,
   type SettingsInput,
+  type Theme,
   type WatermarkSettings,
 } from '../shared/api';
 
@@ -33,8 +34,8 @@ import { forgetCloudinary, saveSettings, settingsView } from './settings';
 import { checkForUpdates, installUpdate, openRelease, setAutoUpdate, startUpdater, updateStatus } from './updater';
 import { watermarkTileSvg } from './watermark';
 
-/** Background of Cuarto oscuro, so the window never flashes white while it loads. */
-const INK = '#0a0a0b';
+/** The window's own background (Cuarto oscuro's or Cuarto claro's ink), so it never flashes the other one while loading. */
+const background = () => (nativeTheme.shouldUseDarkColors ? '#0a0a0b' : '#f2efea');
 
 let mainWindow: BrowserWindow | null = null;
 
@@ -46,7 +47,7 @@ const createWindow = () => {
     minHeight: 700,
     show: false,
     title: 'Revelado',
-    backgroundColor: INK,
+    backgroundColor: background(),
     // macOS: the traffic lights sit inside the app's own title bar (see TitleBar.tsx).
     titleBarStyle: 'hiddenInset',
     trafficLightPosition: { x: 16, y: 17 },
@@ -141,6 +142,10 @@ const registerIpc = () => {
 
   handle(CHANNELS.publish, () => publish(send));
 
+  handle(CHANNELS.setTheme, async (theme: Theme) => {
+    nativeTheme.themeSource = theme === 'light' ? 'light' : 'dark';
+  });
+
   handle(CHANNELS.getUpdateStatus, updateStatus);
   handle(CHANNELS.checkForUpdates, () => checkForUpdates(true));
   handle(CHANNELS.setAutoUpdate, (auto: boolean) => setAutoUpdate(auto === true));
@@ -154,6 +159,13 @@ void app.whenReady().then(() => {
    * Electron's, so it is set by hand.
    */
   if (!app.isPackaged) app.dock?.setIcon(join(app.getAppPath(), 'build/icon.png'));
+
+  /*
+   * Theme: the macOS appearance at every start, followed live. "Cambiar tema" overrides it until the app closes;
+   * Chromium updates `prefers-color-scheme`, which is all the CSS reads.
+   */
+  nativeTheme.themeSource = 'system';
+  nativeTheme.on('updated', () => mainWindow?.setBackgroundColor(background()));
 
   registerIpc();
   createWindow();

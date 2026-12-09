@@ -1,7 +1,9 @@
 import { Button, Input, Typography } from 'polpo/components';
 import { cn } from 'polpo/helpers';
 import { useEffect, useRef } from 'react';
-import { LuGlobe, LuPlus, LuRefreshCw, LuSearch, LuSettings } from 'react-icons/lu';
+import { LuGlobe, LuMoon, LuPlus, LuRefreshCw, LuSearch, LuSettings, LuSun } from 'react-icons/lu';
+
+import { toggleTheme, useTheme } from '../theme';
 
 import type { SettingsView } from '../../../shared/api';
 
@@ -40,6 +42,8 @@ export const TitleBar = ({
 }: Props) => {
   const connected = Boolean(settings?.cloudinary.saved && settings.sanity.projectId);
   const searchRef = useRef<HTMLInputElement>(null);
+  const light = useTheme() === 'light';
+  const themeLabel = light ? 'Apagar la luz' : 'Encender la luz';
 
   // ⌘K focuses the search, as the hint in the field says.
   useEffect(() => {
@@ -120,6 +124,19 @@ export const TitleBar = ({
           disabled={settingsOpen}
         >
           <LuRefreshCw />
+        </Button>
+        {/* Figma "Cambiar tema": the sun turns the light on, the moon turns it off (as on the site). */}
+        <Button
+          color='primary'
+          variant='outlined'
+          size='small'
+          forIcon
+          aria-label={themeLabel}
+          title={themeLabel}
+          aria-pressed={light}
+          onClick={() => void toggleTheme()}
+        >
+          {light ? <LuMoon /> : <LuSun />}
         </Button>
         <Button
           variant={settingsOpen ? 'solid' : 'outlined'}

@@ -142,6 +142,11 @@ The screens follow the Figma file:
   photo leaves every gallery and preview (rows left empty are dropped), the new cover is set and the document is
   deleted; only then are the original and its versions deleted in Cloudinary (`invalidate`). If that last step
   fails, the app says so: the file is orphaned but the site stays consistent.
+- **Tema (Cuarto oscuro / Cuarto claro):** the app starts in the macOS appearance and follows it live. The sun/moon
+  button before Configuración ("Encender la luz" / "Apagar la luz") switches rooms until the app closes (not saved).
+  The main process owns the choice (`nativeTheme.themeSource`); the CSS only reads `prefers-color-scheme` (light
+  palette in `index.css`). Photos and the watermark preview look the same in both; dialogs dim with the
+  `--color-scrim` token (72 % / 50 %).
 - **04 · Configuración:** the accounts and checks (with a "Verificación" panel and the plan usage), the watermark
   and publishing.
   - **Marca de agua:** width, gap, angle and opacity of the LN tile, with a preview at 50 %. "Aplicar y regenerar"
@@ -157,8 +162,4 @@ The screens follow the Figma file:
 
 ## Next
 
-- **Light theme** (designed in Figma: variable mode "Cuarto claro", the "Cambiar tema" button in the title bar and
-  light copies of 01, 04 and 05): a sun/moon button before Configuración switches between Cuarto oscuro and Cuarto
-  claro. It starts in the macOS appearance every time; the button overrides it until the app closes. Details in `.claude/CLAUDE.md` →
-  Decisions → Theme.
 - Sign and notarize the app with an Apple Developer ID.
