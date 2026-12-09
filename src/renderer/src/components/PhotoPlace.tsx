@@ -130,7 +130,7 @@ export const PhotoPlace = ({ photo, library, viewed, onLibrary }: Props) => {
               ) : (
                 <Button
                   color='primary'
-                  variant='text'
+                  variant='outlined'
                   size='small'
                   className='w-full'
                   isLoading={busy === 'cover'}
