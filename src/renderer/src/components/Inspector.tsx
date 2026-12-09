@@ -279,7 +279,7 @@ const PhotoInspector = ({
         </Typography>
       )}
       <div className='border-t border-border pt-3.5'>
-        <Button color='alert' variant='text' size='small' onClick={() => onDelete(photo)}>
+        <Button color='alert' variant='text' size='small' className='w-full' onClick={() => onDelete(photo)}>
           <LuTrash2 /> Eliminar foto
         </Button>
       </div>

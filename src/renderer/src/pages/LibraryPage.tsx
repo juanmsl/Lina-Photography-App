@@ -204,6 +204,7 @@ export const LibraryPage = ({
                 focused={photo.key === focusKey}
                 onSelect={event => select(photo.key, event)}
                 onToggle={() => toggle(photo.key)}
+                onOpen={photo.status === 'uploaded' ? () => onOpenVersions(photo) : undefined}
               />
             ))}
           </div>

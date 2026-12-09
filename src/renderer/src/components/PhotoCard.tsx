@@ -17,16 +17,19 @@ type Props = {
   onSelect: (event: MouseEvent) => void;
   /** Without it the card has no checkbox (the gallery order). */
   onToggle?: () => void;
+  /** A double click: opens "02 · Versiones" (only for photos in Cloudinary). */
+  onOpen?: () => void;
 };
 
 /** A photo in the grid (Figma "Tarjeta de foto"): thumbnail, checkbox, status, file and size. */
-export const PhotoCard = ({ photo, checked, focused, onSelect, onToggle }: Props) => (
+export const PhotoCard = ({ photo, checked, focused, onSelect, onToggle, onOpen }: Props) => (
   <div className='group relative flex min-w-0 flex-col gap-2'>
     <button
       type='button'
       onClick={onSelect}
+      onDoubleClick={onOpen}
       aria-pressed={focused}
-      title={photo.title}
+      title={onOpen ? `${photo.title} · doble clic para ver sus versiones` : photo.title}
       className='flex min-w-0 flex-col gap-2 text-left'
     >
       <div

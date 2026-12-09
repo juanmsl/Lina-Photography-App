@@ -58,6 +58,22 @@ const Option = ({
   </button>
 );
 
+/**
+ * The Cloudinary file name as it is typed: lowercase words without accents, joined by single hyphens
+ * ("Río Amazonas 2" → "rio-amazonas-2"). A trailing hyphen stays while typing so the next word can follow;
+ * `final` drops it when the field loses focus.
+ */
+const fileName = (value: string, final = false) => {
+  const name = value
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+/, '');
+
+  return final ? name.replace(/-+$/, '') : name;
+};
+
 const formatMb = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} MB`;
 
 /** The fields of one imported photo, saved when each field loses focus. */
@@ -73,8 +89,17 @@ const ItemEditor = ({ item, onChange }: { item: InboxItem; onChange: (patch: Inb
         name='name'
         label='Nombre del archivo (en Cloudinary)'
         value={name}
-        setValue={setName}
-        onBlur={() => void onChange({ name })}
+        setValue={value => setName(fileName(value))}
+        placeholder='rio-amazonas'
+        onBlur={() => {
+          const final = fileName(name, true);
+
+          // An empty name keeps the one it had.
+          if (!final) return setName(item.file.replace(/\.jpg$/, ''));
+
+          setName(final);
+          void onChange({ name: final });
+        }}
       />
       <Input
         name='title'
