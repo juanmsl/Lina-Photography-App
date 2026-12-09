@@ -102,7 +102,8 @@ name and the last digits of the API key.
 The screens follow the Figma file:
 
 - **01 · Organizar (library):** every photo, the ones without a file in Cloudinary ("Pendientes de subir"), the
-  ones in no project, and the category → project tree. A project shows its photos in the order of its page. Each
+  ones in no project, and the category → project tree (each category folds like an accordion with its caret; the name opens it). A project
+  shows its photos in the order of its page. A double click on a photo in Cloudinary opens its versions (02). Each
   photo says whether it is in Cloudinary or "Cambió" (its watermark choice changed after its versions were made;
   kept on this computer until it is regenerated) and shows a signed thumbnail (`lina_small`/`lina_thumb`, or
   `lina_page` for photos without watermark). Search by title, file or place (⌘K), filter by status, and edit

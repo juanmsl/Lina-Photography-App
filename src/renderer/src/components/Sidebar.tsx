@@ -1,5 +1,6 @@
 import { Typography } from 'polpo/components';
 import { cn } from 'polpo/helpers';
+import { useEffect, useState, type ReactNode } from 'react';
 import { LuChevronDown, LuCloudUpload, LuFolderOpen, LuImages, LuInbox, LuPlus } from 'react-icons/lu';
 
 import { assignedKeys, type View } from '../status';
@@ -69,12 +70,12 @@ const Row = ({
     aria-current={active ? 'page' : undefined}
     className={cn(
       'flex min-h-8 w-full items-center gap-2 rounded-md py-[0.4375rem] pr-2.5 text-left transition-colors hover:bg-raised',
-      level === 'project' ? 'pl-[2.125rem]' : 'pl-2.5',
+      // Categories leave room for their caret, a button of its own (see Category).
+      level === 'project' ? 'pl-[2.125rem]' : level === 'category' ? 'pl-8' : 'pl-2.5',
       active && 'bg-raised',
     )}
   >
     {Icon && <Icon className={cn('size-[0.9375rem]', active ? 'text-foreground' : 'text-ash')} />}
-    {level === 'category' && <LuChevronDown className='size-3.5 text-smoke' />}
     {level === 'project' && <span className={cn('h-3.5 w-0.5 rounded-full', active ? 'bg-gold' : 'bg-graphite')} />}
     <span
       className={cn(
@@ -94,6 +95,59 @@ const Row = ({
   </button>
 );
 
+/**
+ * A category and its projects, as an accordion: the caret folds the projects away, the name opens the category.
+ * Folding is kept for the session only.
+ */
+const Category = ({
+  id,
+  label,
+  count,
+  active,
+  onOpen,
+  open,
+  onToggle,
+  children,
+}: {
+  id: string;
+  label: string;
+  count: number;
+  active: boolean;
+  onOpen: () => void;
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) => (
+  <div className='flex flex-col'>
+    <div className='relative'>
+      <Row level='category' label={label} count={count} active={active} onClick={onOpen} />
+      <button
+        type='button'
+        onClick={onToggle}
+        aria-expanded={open}
+        aria-controls={`category-${id}`}
+        aria-label={open ? `Contraer ${label}` : `Expandir ${label}`}
+        title={open ? 'Contraer' : 'Expandir'}
+        className='absolute top-1/2 left-1.5 flex size-[1.375rem] -translate-y-1/2 items-center justify-center rounded text-smoke transition-colors hover:bg-graphite hover:text-foreground'
+      >
+        <LuChevronDown
+          className={cn('size-3.5 transition-transform motion-reduce:transition-none', !open && '-rotate-90')}
+        />
+      </button>
+    </div>
+    <div
+      id={`category-${id}`}
+      inert={!open}
+      className={cn(
+        'grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none',
+        open ? 'grid-rows-[1fr] pt-0.5' : 'grid-rows-[0fr]',
+      )}
+    >
+      <div className='flex min-h-0 flex-col gap-0.5 overflow-hidden'>{children}</div>
+    </div>
+  </div>
+);
+
 /** Library sections and the category → project tree, with the number of photos of each. */
 export const Sidebar = ({ library, inboxCount, view, setView, usage, onNewCategory, onNewProject }: Props) => {
   const projects = library?.projects ?? [];
@@ -107,6 +161,16 @@ export const Sidebar = ({ library, inboxCount, view, setView, usage, onNewCatego
         : null;
   const categoryCount = (id: string) =>
     new Set(projects.filter(p => p.categoryId === id).flatMap(p => p.photoKeys)).size;
+  const [folded, setFolded] = useState<Set<string>>(() => new Set());
+  const unfold = (id: string) =>
+    setFolded(current => (current.has(id) ? new Set([...current].filter(c => c !== id)) : current));
+  const toggle = (id: string) =>
+    setFolded(current => (current.has(id) ? new Set([...current].filter(c => c !== id)) : new Set([...current, id])));
+
+  // The category of what is being viewed never stays folded (e.g. a project opened from elsewhere).
+  useEffect(() => {
+    if (viewedCategory) unfold(viewedCategory);
+  }, [viewedCategory]);
 
   return (
     <nav
@@ -161,14 +225,16 @@ export const Sidebar = ({ library, inboxCount, view, setView, usage, onNewCatego
         </button>
       </div>
       {library?.categories.map(c => (
-        <div key={c._id} className='flex flex-col gap-0.5'>
-          <Row
-            level='category'
-            label={c.label}
-            count={categoryCount(c._id)}
-            active={isActive(view, { kind: 'category', id: c._id })}
-            onClick={() => setView({ kind: 'category', id: c._id })}
-          />
+        <Category
+          key={c._id}
+          id={c._id}
+          label={c.label}
+          count={categoryCount(c._id)}
+          active={isActive(view, { kind: 'category', id: c._id })}
+          onOpen={() => setView({ kind: 'category', id: c._id })}
+          open={!folded.has(c._id)}
+          onToggle={() => toggle(c._id)}
+        >
           {projects
             .filter(p => p.categoryId === c._id)
             .map(p => (
@@ -181,7 +247,7 @@ export const Sidebar = ({ library, inboxCount, view, setView, usage, onNewCatego
                 onClick={() => setView({ kind: 'project', id: p._id })}
               />
             ))}
-        </div>
+        </Category>
       ))}
       {library && library.categories.length === 0 && (
         <Typography variant='small' className='px-2.5 text-smoke'>
