@@ -5,8 +5,8 @@ the content of https://linanieto.com, whose repo is `lina-nieto` (github.com/jua
 
 - Figma: file `vgZil4fQiwJg4EKcjhsOje`, page "Pantallas" (01 Organizar, 02 Detalle de la foto, 03 Sin
   organizar, 04 Configuración, 05 Eliminar foto — confirmación, the frame "Diálogo · si la foto es portada", "01 ·
-  Organizar — aviso de actualización" and "03 · Nombre del archivo — estados"; the "— tema claro" copies of 01, 02,
-  04, 05 and the update banner) and "Recursos" (components and the color variables "Revelado · color", with
+  Organizar — aviso de actualización", "03 · Nombre del archivo — estados", "06 · Publicar — revisar cambios" and
+  "06 · Publicar — sin cambios"; the "— tema claro" copies of 01, 02, 04, 05, 06 and the update banner) and "Recursos" (components and the color variables "Revelado · color", with
   the modes "Cuarto oscuro" and "Cuarto claro").
 - Read `README.md` first: commands, structure, settings, what exists and what is next.
 - `.claude/skills/polpo`: how to use the Polpo UI library (copied from lina-nieto). Use it for all UI, never another kit.
@@ -37,6 +37,8 @@ the content of https://linanieto.com, whose repo is `lina-nieto` (github.com/jua
 - 02 · Detalle de la foto built (2026-12-08, `feat/photo-detail`; see Decisions → Photo detail). Checked in the
   dev app in both themes: a cover photo with unsaved changes, a photo without watermark, Descartar. Saving from 02
   was not tried with real data (it writes to Sanity); it uses the same `save` as the inspector.
+- Next to build: **06 · Publicar — revisar cambios** (designed in Figma 2026-12-09, not built yet; see Decisions →
+  Publish review). It needs a decision first: where the "before" of each change comes from (option A or B there).
 - Open questions: signing and notarizing (needs Juan's Apple Developer ID); what the site shows for a category
   without projects; whether 03 should also add photos at the start of a gallery; the Figma items with no backing
   yet (Strict transformations and API key rows in Verificación, "Las fotos nuevas llegan con marca", the Versiones
@@ -120,6 +122,54 @@ Electron + electron-vite, React 19, TypeScript, Polpo UI, Tailwind v4. Node 24 a
 - Publishing stays manual: only "Publicar" signs the URLs and calls the Deploy Hook. Every Sanity write outside
   publishing records the document ID in settings.json `unpublished`, and the button turns gold with
   "Publicar · N cambios". A successful deploy clears the IDs that were pending when it started.
+- Publish review (Figma "06 · Publicar — revisar cambios" and "06 · Publicar — sin cambios", designed 2026-12-09, not
+  built yet). "Publicar" (title bar and Configuración → Publicación) no longer publishes at once: it opens a dialog
+  that lists every change since the last publication, lets Juan or Lina discard any of them, and only then publishes.
+  - Header: globe icon in a tile, "Publicar en linanieto.com" plus the count in serif gold ("6 cambios"), the line
+    "Revisa lo que cambia en el sitio. Si descartas un cambio, vuelve a como está hoy en linanieto.com." and a mono
+    summary ("4 fotos · 2 proyectos · 1 categoría · desde la publicación del 7 dic, 9:41 p. m.").
+  - List: one row per Sanity document in `unpublished`, grouped in FOTOS, PROYECTOS, CATEGORÍAS. Each row: thumbnail
+    (photos, project cover) or icon tile, title, file or route in mono, a pill for the kind of change, and one line
+    per changed field: label, the value at the last publication struck through and muted, "→", the current value.
+    Long values (descriptions) are shortened; gallery order is summarized ("3 fotos cambiaron de lugar").
+    Pills: Editada, Orden y portada, Galería (prussian), Nueva (moss), Marca de agua (gold), Eliminada (coral),
+    Descartado (muted).
+  - "Descartar" (text button, undo icon) writes the document back to how it was at the last publication, at once,
+    and refreshes the library; the row stays dimmed as "Descartado" with "Deshacer" (re-applies the change) while
+    the dialog is open. The count and the publish button follow ("Publicar 6 cambios"). Cases:
+    - New photo: "Descartar…" opens the 05 delete confirmation (discarding it means deleting it: Sanity and
+      Cloudinary). The galleries that received it say "Va con la foto nueva" and have no button of their own.
+    - Watermark change: a gold note says discarding goes back and regenerates its versions (spends credits); ask
+      before regenerating, as everywhere.
+    - Deleted photo: no button; "No se puede descartar: el archivo ya se borró de Cloudinary. Sale del sitio al
+      publicar."
+    - New project or category: discarding deletes it (a project's photos go back to where they were).
+  - Footer: globe icon and "Al publicar, Revelado firma las URLs de las 29 fotos y Vercel construye linanieto.com
+    (unos 2 minutos).", "Cancelar" (text) and "Publicar N cambios" (accent solid, upload icon). Esc or Cancelar
+    close without publishing; what was discarded stays discarded. While publishing, the dialog shows the existing
+    progress and closes when the deploy hook answers.
+  - No changes: the same dialog without the list, "sin cambios", the line "linanieto.com ya muestra todo lo que hay
+    en Sanity. Puedes publicar de todos modos para volver a firmar las URLs de las fotos (por ejemplo, después de
+    cambiar la marca de agua).", the last publication in mono and "Publicar de todos modos" (outlined).
+  - Max height: the window minus 80 px; the list scrolls, header and footer stay. Check both themes.
+  - **To decide when building it (with Juan): where the "before" comes from.** Today `unpublished` only keeps
+    document IDs, which is not enough to show "antes → ahora" or to discard. Two options:
+    - **A · Local snapshot (Claude's recommendation).** The first time the app writes a document after a
+      publication, it saves that document as it was (fetched just before the write) in the app's data folder (for
+      example `snapshots.json`, keyed by document ID; a created document is saved as "did not exist", a deleted one
+      keeps its last state). The dialog diffs snapshot vs. current; "Descartar" writes the snapshot back (or deletes
+      a created document) and drops the ID from `unpublished`; a successful deploy clears the snapshots it covered.
+      Pros: simple, no new permissions, works offline, fast. Cons: only sees changes made from this app on this Mac
+      (fine while Revelado is the only editor); a snapshot lost with the app data means that document shows as
+      "changed, previous version unknown" with discard disabled.
+    - **B · Sanity History API.** Store only the time of the last successful publication; for each ID in
+      `unpublished`, fetch the document as it was then (`GET /v<api>/data/history/<dataset>/documents/<ids>?time=<iso>`)
+      and diff with the current one. "Descartar" writes that revision back. Pros: nothing extra stored locally, sees
+      any change to those documents. Cons: needs the token to have history access (check the plan and token role),
+      depends on the network, slower with many documents, and history retention depends on the Sanity plan.
+    - Either way: the diff and discard logic lives in the main process (`src/main/publish.ts` or a new
+      `src/main/changes.ts`); the renderer only gets a list of `{ id, kind, title, file, fields: [{ label, before,
+      after }], discard: 'yes' | 'delete' | 'regenerate' | 'no', reason? }`.
 - Updates come from this repo's GitHub releases (public, no token) with a hand-made updater (`src/main/updater.ts`):
   Squirrel.Mac needs a Developer ID signature. Integrity rests on GitHub's SHA-256 asset digest over HTTPS plus the
   bundle ID and version in the unzipped Info.plist; `codesign --verify` cannot help, the packages only carry the
