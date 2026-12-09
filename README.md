@@ -171,4 +171,8 @@ The screens follow the Figma file:
 
 ## Next
 
+- **Revisar antes de publicar** (designed in Figma, "06 · Publicar — revisar cambios"): "Publicar" opens a dialog
+  with every change since the last publication (photos, projects, categories; field by field, before → now), lets
+  you discard any of them, and then publishes. Where the "before" comes from is still to decide: a local snapshot
+  or Sanity's History API. Details in `.claude/CLAUDE.md` → Decisions → Publish review.
 - Sign and notarize the app with an Apple Developer ID.
