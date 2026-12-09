@@ -145,7 +145,7 @@ const PhotoInspector = ({
                 ? 'por regenerar'
                 : photo.watermark
                   ? `${versions} con marca`
-                  : 'solo lina_page'}
+                  : 'solo page'}
           </span>
         </Row>
         <Row icon={LuDroplet} label='Marca de agua'>

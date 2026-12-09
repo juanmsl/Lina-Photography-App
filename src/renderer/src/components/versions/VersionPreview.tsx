@@ -4,6 +4,7 @@ import { Typography } from 'polpo/components';
 import { LuFolder, LuImages, LuLock } from 'react-icons/lu';
 
 import { describeWatermark, formatBytes } from './format';
+import { versionLabel } from './version-label';
 
 import type { PhotoVersions, WatermarkSettings } from '../../../../shared/api';
 
@@ -54,7 +55,7 @@ export const VersionPreview = ({ data, preview, alt, watermark, children }: Prop
           <div className='absolute top-3 left-3 flex max-w-[calc(100%-1.5rem)] items-center gap-1.5 rounded-full bg-ink px-2.5 py-[5px] text-[0.625rem] whitespace-nowrap'>
             {shown.watermark && <span className='font-title t-small font-extrabold'>LN</span>}
             <span className='truncate font-code text-ash'>
-              {shown.name}
+              {versionLabel(shown.name)}
               {shown.watermark
                 ? watermark
                   ? ` · ${describeWatermark(watermark)}`

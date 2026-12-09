@@ -73,6 +73,11 @@ Electron + electron-vite, React 19, TypeScript, Polpo UI, Tailwind v4. Node 24 a
 - Names shared with the site: originals in `lina/photos/<name>` (authenticated), watermark `lina/watermark`,
   named transformations `lina_page` (no watermark) and `lina_tiny`…`lina_view` (watermarked). Watermark is per
   photo; a photo without it only gets `lina_page`, and no unwatermarked URL is ever signed for the others.
+- Version names on screen drop the `lina_` prefix (`components/versions/version-label.ts`, `versionLabel`): the app
+  and Figma say page, tiny, small, thumb, large, full and view. Cloudinary, the site and the code keep the real
+  names (`lina_*`), which keep Lina's transformations apart from Áureo's (`aureo_*`) in the shared account
+  (gmr2pyh7). Juan's choice, 2026-12-09: a real rename would mean new transformations, regenerating every version
+  and republishing.
 - Security: contextIsolation and sandbox on, preload built as CommonJS, strict CSP (images only from
   res.cloudinary.com), external links open in the browser and only for https.
 - Publishing: the app signs every photo's URLs into Sanity (`urls`, same shape as the site's PhotoUrls) and calls the

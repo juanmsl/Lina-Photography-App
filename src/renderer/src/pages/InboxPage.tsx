@@ -439,9 +439,7 @@ export const InboxPage = ({ inbox, setInbox, library, setLibrary }: Props) => {
           <span className='eyebrow'>Al guardar</span>
           <Option
             label='Subir a Cloudinary'
-            hint={
-              withoutMark ? 'Original autenticado + lina_page' : 'Original autenticado + 6 versiones con marca de agua'
-            }
+            hint={withoutMark ? 'Original autenticado + page' : 'Original autenticado + 6 versiones con marca de agua'}
             value={toCloudinary}
             setValue={setToCloudinary}
           />
@@ -453,7 +451,7 @@ export const InboxPage = ({ inbox, setInbox, library, setLibrary }: Props) => {
           />
           <Option
             label='Sin marca de agua'
-            hint='Solo para retratos de Lina (lina_page)'
+            hint='Solo para retratos de Lina (page)'
             value={withoutMark}
             setValue={value => void setWatermark(!value)}
             disabled={chosen.length === 0 || busy !== null}
