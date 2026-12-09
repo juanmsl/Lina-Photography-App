@@ -7,6 +7,7 @@ import { api } from '../../api';
 import { Pill } from '../StatusBadge';
 
 import { formatBytes } from './format';
+import { versionLabel } from './version-label';
 
 import type { PhotoVersions, VersionInfo } from '../../../../shared/api';
 
@@ -62,7 +63,7 @@ const RowActions = ({ version }: { version: VersionInfo }) => {
         size='small'
         forIcon
         disabled={!url}
-        aria-label={`Abrir ${version.name} en el navegador`}
+        aria-label={`Abrir ${versionLabel(version.name)} en el navegador`}
         title='Abrir en el navegador'
         onClick={() => url && void api.openExternal(url)}
       >
@@ -74,7 +75,7 @@ const RowActions = ({ version }: { version: VersionInfo }) => {
         size='small'
         forIcon
         disabled={!url}
-        aria-label={copied ? 'Enlace copiado' : `Copiar el enlace firmado de ${version.name}`}
+        aria-label={copied ? 'Enlace copiado' : `Copiar el enlace firmado de ${versionLabel(version.name)}`}
         title={copied ? 'Copiado' : 'Copiar enlace firmado'}
         onClick={() => void copy()}
       >
@@ -104,7 +105,7 @@ export const VersionsTable = ({
     const urls =
       data?.versions
         .filter(v => v.url)
-        .map(v => `${v.name}: ${v.url}`)
+        .map(v => `${versionLabel(v.name)}: ${v.url}`)
         .join('\n') ?? '';
 
     await api.copyText(urls);
@@ -169,7 +170,7 @@ export const VersionsTable = ({
               )}
             >
               <td className='py-2.5 pr-2.5 pl-4'>
-                <div className='font-code font-medium whitespace-nowrap'>{v.name}</div>
+                <div className='font-code font-medium whitespace-nowrap'>{versionLabel(v.name)}</div>
                 <div className='t-small whitespace-nowrap text-smoke'>{v.use}</div>
               </td>
               <td className='pr-2.5 font-code whitespace-nowrap text-ash'>{v.limit}</td>
@@ -196,8 +197,8 @@ export const VersionsTable = ({
         <p className='min-w-0 flex-1 text-xs'>
           <span className='text-smoke'>
             {watermarked
-              ? 'lina_page no lleva marca de agua y solo se genera si la foto se marca como “sin marca”.'
-              : 'Esta foto va sin marca de agua: solo se genera lina_page; las versiones con marca no aplican.'}
+              ? 'page no lleva marca de agua y solo se genera si la foto se marca como “sin marca”.'
+              : 'Esta foto va sin marca de agua: solo se genera page; las versiones con marca no aplican.'}
           </span>
         </p>
         <Button
