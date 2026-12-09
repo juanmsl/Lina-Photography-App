@@ -144,4 +144,8 @@ The screens follow the Figma file:
 
 ## Next
 
+- **Light theme** (designed in Figma: variable mode "Cuarto claro", the "Cambiar tema" button in the title bar and
+  light copies of 01, 04 and 05): a sun/moon button before Configuración switches between Cuarto oscuro and Cuarto
+  claro, saved in settings.json, dark by default and without following macOS. Details in `.claude/CLAUDE.md` →
+  Decisions → Theme.
 - Sign and notarize the app with an Apple Developer ID.

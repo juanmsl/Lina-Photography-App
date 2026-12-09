@@ -4,8 +4,9 @@ Desktop app (Electron, macOS) to manage the photos of Lina Nieto's portfolio. Ju
 the content of https://linanieto.com, whose repo is `lina-nieto` (github.com/juanmsl/lina-photography-portfolio).
 
 - Figma: file `vgZil4fQiwJg4EKcjhsOje`, page "Pantallas" (01 Organizar, 02 Versiones, 03 Sin organizar,
-  04 Configuración, 05 Eliminar foto — confirmación, and the frame "Diálogo · si la foto es portada") and
-  "Recursos" (components and color variables).
+  04 Configuración, 05 Eliminar foto — confirmación, and the frame "Diálogo · si la foto es portada"; a second row
+  with 01, 04 and 05 "— tema claro") and "Recursos" (components and the color variables "Revelado · color", with
+  the modes "Cuarto oscuro" and "Cuarto claro").
 - Read `README.md` first: commands, structure, settings, what exists and what is next.
 - `.claude/skills/polpo`: how to use the Polpo UI library (copied from lina-nieto). Use it for all UI, never another kit.
 
@@ -29,6 +30,7 @@ the content of https://linanieto.com, whose repo is `lina-nieto` (github.com/jua
   `formState.isDirty`/`dirtyFields`. Theme tokens go in `@theme static` (Polpo reads them from inline styles).
 - App data while testing: `~/Library/Application Support/lina-revelado-app/` (settings.json, secrets.json,
   inbox.json, imports/). Deleting the folder resets the app; the secrets are then asked again.
+- Next to build: **light theme** (designed in Figma, not built yet; see Decisions → Theme).
 - Open questions: signing and notarizing (needs Juan's Apple Developer ID); what the site shows for a category
   without projects; whether 03 should also add photos at the start of a gallery; the Figma items with no backing
   yet (Strict transformations and API key rows in Verificación, "Las fotos nuevas llegan con marca", the Versiones
@@ -106,7 +108,31 @@ Electron + electron-vite, React 19, TypeScript, Polpo UI, Tailwind v4. Node 24 a
   publishing records the document ID in settings.json `unpublished`, and the button turns gold with
   "Publicar · N cambios". A successful deploy clears the IDs that were pending when it started.
 - Packaging: every package is a devDependency and main/preload bundle their deps, so the app ships no node_modules.
-- Look: Cuarto oscuro (dark only). Sizes in the UI use the `t-*` utilities, not `text-<size>`, because Polpo's `cn`
+- Theme (designed 2026-12-08, not built yet). Figma: the variable mode "Cuarto claro", the component
+  "Cambiar tema" (Recursos) in every title bar, and the light copies of 01, 04 and 05.
+  - Control: an icon button in the title bar, just before Configuración (34 px, 6 px radius, border, like the
+    gear). Dark shows the sun, aria-label and Tooltip "Encender la luz"; light shows the moon, "Apagar la luz";
+    `aria-pressed` is true in light. Same wording as the site's light switch. The icon is lucide's moon (react-icons
+    `LuMoon`, `LuSun`).
+  - Dark is the default and the macOS appearance is ignored on purpose, like the site. The choice is saved in
+    settings.json (`theme: 'dark' | 'light'`) through IPC, so it survives restarts.
+  - No flash on start: the main process reads the theme before creating the window, sets `backgroundColor`
+    (`#0a0a0b` / `#f2efea`) and `nativeTheme.themeSource` (so native menus and dialogs match), and passes it to
+    the renderer (for example `additionalArguments` read by the preload) so `<html data-theme='light'>` is set
+    before React renders. Changing it updates `data-theme`, `backgroundColor` and `themeSource` at once.
+  - CSS: keep `@theme static` for dark and add `:root[data-theme='light']` overriding the palette and every Polpo
+    token that is a literal hex (the primary scale, primary-foreground, info, alert, alert-foreground), the same way
+    lina-nieto's `src/index.css` does. Light values (Figma "Cuarto claro"): ink `#f2efea`, charcoal `#e7e2da`,
+    raised `#ddd7ce`, graphite `#d3ccc1`, bone `#0a0a0b`, ash `#55555b`, smoke `#7c7c82`, gold `#8f6a28`,
+    prussian `#3e6f9e`, moss `#4a7a46`, coral `#b4503d`; primary → `#0a0a0b` with foreground `#f2efea`;
+    alert-foreground `#f2efea`. The darker gold, coral, blue and green keep the contrast on light paper.
+  - The scrim behind dialogs is its own token (Figma `overlay/scrim`): `#0a0a0b` at 72 % in dark and 50 % in
+    light. It stays dark in both themes, so it must not use `--color-ink`.
+  - Chips and checkboxes over photos (`bg-ink/80`, `bg-ink/55`) follow the theme, as in the Figma light frames.
+    Photos and the watermark preview never change. The macOS traffic lights are native (`hiddenInset`).
+  - Switch instantly; at most a short crossfade with a view transition, skipped with prefers-reduced-motion.
+  - Check every screen and dialog in both themes before handing it over (screenshots of each).
+- Look: Cuarto oscuro by default, Cuarto claro as the light theme. Sizes in the UI use the `t-*` utilities, not `text-<size>`, because Polpo's `cn`
   drops `text-<size>` next to a text color. Buttons use `color='primary'` (bone): Polpo's default gray is invisible
   on this background. Destructive actions use the Figma Botón variant "Peligro": coral fill with ink text
   (Polpo `color='alert'`), and a text button in coral when it only opens a confirmation.
