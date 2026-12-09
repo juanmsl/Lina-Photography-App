@@ -3,27 +3,32 @@ import { Fragment, useCallback, useEffect, useState } from 'react';
 import { LuChevronRight, LuFileUp, LuRefreshCw, LuTrash2 } from 'react-icons/lu';
 
 import { api } from '../api';
+import { PhotoForm } from '../components/PhotoForm';
+import { PhotoPlace } from '../components/PhotoPlace';
+import { ShotFacts } from '../components/ShotFacts';
 import { StatusBadge } from '../components/StatusBadge';
-import { ORIGINAL, VersionPreview } from '../components/versions/VersionPreview';
+import { WATERMARK_NOTE, WatermarkChoice } from '../components/WatermarkChoice';
+import { defaultPreview, VersionPreview } from '../components/versions/VersionPreview';
 import { VersionsTable } from '../components/versions/VersionsTable';
 import { formatDay } from '../components/versions/format';
 import { projectsWith } from '../status';
 
-import type { Library, Photo, PhotoVersions, WatermarkSettings } from '../../../shared/api';
+import type { EditTarget, Library, Photo, Project, PhotoVersions, WatermarkSettings } from '../../../shared/api';
 
 type Props = {
   photo: Photo;
-  /** For the breadcrumb (category › project); without it the breadcrumb starts at "Biblioteca". */
-  library?: Library;
+  library: Library;
+  /** The project open in 01, if any: where the photo moves out of when it is in several projects. */
+  viewed: Project | null;
   onBack: () => void;
+  /** Saves a change to Sanity and refreshes the library (the same path as the inspector in 01). */
+  onSave: (target: EditTarget) => Promise<void>;
   setLibrary: (library: Library) => void;
   onDelete: (photo: Photo) => void;
 };
 
 /** "Categoría › Proyecto" of the first project that uses the photo, or "Biblioteca". */
-const placeOf = (photo: Photo, library?: Library): Array<string> => {
-  if (!library) return ['Biblioteca'];
-
+const placeOf = (photo: Photo, library: Library): Array<string> => {
   const project = projectsWith(library, photo.key)[0];
 
   if (!project) return ['Biblioteca', 'Sin proyecto'];
@@ -33,11 +38,15 @@ const placeOf = (photo: Photo, library?: Library): Array<string> => {
   return category ? [category.label, project.title] : [project.title];
 };
 
-/** "02 · Versiones de una foto" in the Figma file. */
-export const VersionsPage = ({ photo, library, onBack, setLibrary, onDelete }: Props) => {
+/**
+ * "02 · Detalle de la foto" in the Figma file: everything about one photo, editable, plus its versions. The
+ * page scrolls; saving here updates the library, so 01 and its inspector show the change without reloading.
+ */
+export const PhotoDetailPage = ({ photo, library, viewed, onBack, onSave, setLibrary, onDelete }: Props) => {
   const [data, setData] = useState<PhotoVersions | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);
+  const [preview, setPreview] = useState(() => defaultPreview(photo.watermark));
+  const [cardError, setCardError] = useState<string | null>(null);
   const [busy, setBusy] = useState<'regenerate' | 'generate' | 'replace' | null>(null);
   const [watermark, setWatermark] = useState<WatermarkSettings | null>(null);
 
@@ -48,13 +57,6 @@ export const VersionsPage = ({ photo, library, onBack, setLibrary, onDelete }: P
       const result = await api.getVersions(photo._id);
 
       setData(result);
-      setPreview(
-        current =>
-          current ??
-          result.versions.find(v => v.name === 'lina_thumb' && v.needed)?.name ??
-          result.versions.find(v => v.needed)?.name ??
-          ORIGINAL,
-      );
     } catch (e) {
       setError((e as Error).message);
     }
@@ -63,6 +65,13 @@ export const VersionsPage = ({ photo, library, onBack, setLibrary, onDelete }: P
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Con/Sin marca changes which versions the photo uses: go back to the default if the shown one no longer applies.
+  useEffect(() => {
+    setPreview(current =>
+      data?.versions.find(v => v.name === current)?.needed === false ? defaultPreview(photo.watermark) : current,
+    );
+  }, [data, photo.watermark]);
 
   useEffect(() => {
     let current = true;
@@ -170,23 +179,66 @@ export const VersionsPage = ({ photo, library, onBack, setLibrary, onDelete }: P
           {error}
         </Typography>
       )}
-      <div className='flex min-h-0 items-start gap-7'>
-        <VersionPreview
-          data={data}
-          preview={preview ?? ORIGINAL}
-          setPreview={setPreview}
-          alt={photo.description}
-          watermark={watermark}
-        />
-        <VersionsTable
-          data={data}
-          watermarked={photo.watermark}
-          preview={preview ?? ORIGINAL}
-          setPreview={setPreview}
-          onGenerate={() => void action('generate')}
-          isGenerating={busy === 'generate'}
-          disabled={busy !== null}
-        />
+      <div className='flex items-start gap-7'>
+        <VersionPreview data={data} preview={preview} alt={photo.description} watermark={watermark}>
+          <div className='rounded-lg border border-border bg-background-paper p-3.5'>
+            <ShotFacts
+              shot={{
+                camera: photo.camera,
+                latitude: photo.latitude,
+                longitude: photo.longitude,
+                altitude: photo.altitude,
+              }}
+              empty='Sin datos de cámara en Sanity.'
+            />
+          </div>
+        </VersionPreview>
+        <div className='flex min-w-0 flex-1 flex-col gap-5'>
+          <section
+            aria-labelledby='photo-data'
+            className='flex flex-col gap-4 rounded-[0.625rem] border border-border bg-background-paper p-4'
+          >
+            <header className='flex flex-wrap items-baseline gap-x-2.5'>
+              <Typography id='photo-data' variant='header4' noPadding className='font-semibold'>
+                Datos de la foto
+              </Typography>
+              <span className='font-serif text-base italic'>
+                <span className='text-ash'>lo que muestra linanieto.com</span>
+              </span>
+              <span className='ml-auto font-code t-small text-smoke'>Sanity · {photo._id}</span>
+            </header>
+            <PhotoForm
+              key={photo._id}
+              photo={photo}
+              onSave={onSave}
+              layout='card'
+              aside={
+                <div className='flex min-w-0 flex-col gap-4'>
+                  <PhotoPlace photo={photo} library={library} viewed={viewed} onLibrary={setLibrary} stacked />
+                  <section className='flex flex-col items-start gap-2.5'>
+                    <span className='eyebrow'>Marca de agua</span>
+                    <WatermarkChoice photo={photo} onSave={onSave} onError={setCardError} />
+                    <span className='t-small text-smoke'>{WATERMARK_NOTE}</span>
+                    {cardError && (
+                      <Typography variant='small' noPadding className='text-alert-500'>
+                        {cardError}
+                      </Typography>
+                    )}
+                  </section>
+                </div>
+              }
+            />
+          </section>
+          <VersionsTable
+            data={data}
+            watermarked={photo.watermark}
+            preview={preview}
+            setPreview={setPreview}
+            onGenerate={() => void action('generate')}
+            isGenerating={busy === 'generate'}
+            disabled={busy !== null}
+          />
+        </div>
       </div>
     </main>
   );

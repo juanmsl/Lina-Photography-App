@@ -84,7 +84,10 @@ const RowActions = ({ version }: { version: VersionInfo }) => {
   );
 };
 
-/** Right column of "02 · Versiones": the named transformations of the photo and their state. */
+/**
+ * "Versiones" in 02 · Detalle de la foto: the named transformations of the photo and their state. A click on
+ * a row (or Enter) shows that version in the preview; the chosen row stays highlighted.
+ */
 export const VersionsTable = ({
   data,
   watermarked,
@@ -132,7 +135,7 @@ export const VersionsTable = ({
           </span>
         </p>
       </header>
-      <table className='w-full border-collapse'>
+      <table className='w-full border-collapse' aria-label='Versiones; elige una fila para verla en la vista previa'>
         <thead>
           <tr className='border-y border-border bg-ink text-left'>
             {COLUMNS.map(([label, width], i) => (
@@ -150,8 +153,17 @@ export const VersionsTable = ({
             <tr
               key={v.name}
               onClick={() => v.needed && setPreview(v.name)}
+              onKeyDown={e => {
+                if (v.needed && (e.key === 'Enter' || e.key === ' ')) {
+                  e.preventDefault();
+                  setPreview(v.name);
+                }
+              }}
+              tabIndex={v.needed ? 0 : undefined}
+              aria-selected={v.needed ? preview === v.name : undefined}
+              title={v.needed ? 'Ver en la vista previa' : undefined}
               className={cn(
-                'h-13 border-b border-border',
+                'h-13 border-b border-border outline-none focus-visible:bg-raised/60',
                 v.needed && 'cursor-pointer hover:bg-raised/60',
                 preview === v.name && 'bg-raised hover:bg-raised',
               )}

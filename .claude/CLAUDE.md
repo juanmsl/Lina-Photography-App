@@ -34,8 +34,9 @@ the content of https://linanieto.com, whose repo is `lina-nieto` (github.com/jua
 - Light theme built (2026-12-08, `feat/light-theme`): "Cambiar tema" in the title bar, macOS appearance at start,
   light palette in `index.css`. Checked with screenshots of 01, 04 and 05 in both themes (dev app; following a
   live macOS change was not tried, it needs changing the system appearance).
-- Next to build: **02 · Detalle de la foto** (designed in Figma 2026-12-08, not built yet; see Decisions → Photo
-  detail). Today's 02 is still "Versiones".
+- 02 · Detalle de la foto built (2026-12-08, `feat/photo-detail`; see Decisions → Photo detail). Checked in the
+  dev app in both themes: a cover photo with unsaved changes, a photo without watermark, Descartar. Saving from 02
+  was not tried with real data (it writes to Sanity); it uses the same `save` as the inspector.
 - Open questions: signing and notarizing (needs Juan's Apple Developer ID); what the site shows for a category
   without projects; whether 03 should also add photos at the start of a gallery; the Figma items with no backing
   yet (Strict transformations and API key rows in Verificación, "Las fotos nuevas llegan con marca", the Versiones
@@ -119,8 +120,9 @@ Electron + electron-vite, React 19, TypeScript, Polpo UI, Tailwind v4. Node 24 a
   and its recursive `rm` fails inside a bundle. Tested end to end on 2026-12-07 with local fake releases
   (0.1.1 → 0.1.2 → 0.1.3 → 0.1.4): "Reiniciar y actualizar", install on quit and cleanup.
 - Packaging: every package is a devDependency and main/preload bundle their deps, so the app ships no node_modules.
-- Photo detail (Figma "02 · Detalle de la foto", designed 2026-12-08, not built yet). 02 stops being only the
-  versions of a photo and becomes its detail page: everything about the photo, editable, plus its versions.
+- Photo detail (Figma "02 · Detalle de la foto", designed and built 2026-12-08, `pages/PhotoDetailPage.tsx`). 02
+  stops being only the versions of a photo and becomes its detail page: everything about the photo, editable, plus
+  its versions.
   - Header unchanged: route, title with the place in serif, status pill and "Subida el … · N de 7 versiones
     listas", and "Eliminar foto", "Reemplazar archivo", "Regenerar versiones".
   - Left column (400 px): the preview, the file box (Original, public_id, Archivo) and a new "Datos de toma" box
@@ -139,7 +141,10 @@ Electron + electron-vite, React 19, TypeScript, Polpo UI, Tailwind v4. Node 24 a
     preview shows (the row stays highlighted); the default is `lina_thumb`, or `lina_page` for a photo without
     watermark. The label over the preview starts with that version's name: "lina_thumb · marca de agua · 40 % ·
     mosaico −30°".
-  - Share the photo form between the inspector (01) and 02 instead of duplicating it; both stay editable. In 01 the
+  - Share the photo form between the inspector (01) and 02 instead of duplicating it; both stay editable. Built as
+    `EditForm` (layouts `stack` and `card`; the card's `aside` sits outside the <form>, because Polpo's Button has no
+    default `type` and would submit it), `PhotoForm` (the "Datos para el sitio" fields) and `WatermarkChoice`.
+    `PhotoPlace` takes `stacked` for 02. In 01 the
     inspector button "Ver versiones" becomes "Ver detalle", and the photo card's double click opens 02 · Detalle de
     la foto (only photos in Cloudinary, as now).
   - The page scrolls (the Figma frame is 1217 px tall). Check it in both themes, and check that saving in 02 updates

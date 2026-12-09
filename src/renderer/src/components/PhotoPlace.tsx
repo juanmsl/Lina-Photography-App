@@ -13,15 +13,17 @@ type Props = {
   /** The project being viewed, if any: the one the photo moves out of when it is in several. */
   viewed: Project | null;
   onLibrary: (library: Library) => void;
+  /** Categoría above Proyecto (02 · Detalle de la foto) instead of side by side (the inspector). */
+  stacked?: boolean;
 };
 
 /**
- * "Ubicación" in the inspector (Figma 01): the photo's category and project.
+ * "Ubicación" in the inspector (Figma 01) and in 02 · Detalle de la foto: the photo's category and project.
  * Choosing another project and "Mover" takes the photo out of its project and
  * puts it at the end of the new one's gallery. Also sets the photo as its
  * project's cover.
  */
-export const PhotoPlace = ({ photo, library, viewed, onLibrary }: Props) => {
+export const PhotoPlace = ({ photo, library, viewed, onLibrary, stacked = false }: Props) => {
   const usedIn = projectsWith(library, photo.key);
   // The project the photo leaves: the one in view, or its only project.
   const from = viewed && usedIn.includes(viewed) ? viewed : usedIn.length === 1 ? usedIn[0] : null;
@@ -55,7 +57,7 @@ export const PhotoPlace = ({ photo, library, viewed, onLibrary }: Props) => {
     library.projects.find(p => p.title === label && p.categoryId === categoryId);
 
   return (
-    <section className='flex flex-col gap-3'>
+    <section className={stacked ? 'flex flex-col gap-2.5' : 'flex flex-col gap-3'}>
       <span className='eyebrow'>Ubicación</span>
       {ambiguous ? (
         <Typography variant='label' noPadding className='text-ash'>
@@ -63,7 +65,7 @@ export const PhotoPlace = ({ photo, library, viewed, onLibrary }: Props) => {
         </Typography>
       ) : (
         <>
-          <div className='grid grid-cols-2 gap-2.5'>
+          <div className={stacked ? 'flex flex-col gap-2.5' : 'grid grid-cols-2 gap-2.5'}>
             <Select
               name='place-category'
               label='Categoría'

@@ -1,15 +1,14 @@
-import { Button, Input, Select, Switch, Textarea, Typography } from 'polpo/components';
+import { Button, Input, Select, Textarea, Typography } from 'polpo/components';
 import { cn } from 'polpo/helpers';
 import { useState, type ReactNode } from 'react';
-import { FormProvider, useForm, type FieldValues } from 'react-hook-form';
-import { LuDroplet, LuFileUp, LuLayers, LuLock, LuSave, LuTrash2, LuX } from 'react-icons/lu';
+import { LuDroplet, LuFileUp, LuLayers, LuLock, LuMaximize2, LuTrash2, LuX } from 'react-icons/lu';
 
-import { useChangedFields } from '../use-changed-fields';
-
+import { EditForm, required } from './EditForm';
+import { PhotoForm } from './PhotoForm';
 import { PhotoPlace } from './PhotoPlace';
-import { Segmented } from './Segmented';
 import { ShotFacts } from './ShotFacts';
 import { StatusBadge } from './StatusBadge';
+import { WATERMARK_NOTE, WatermarkChoice } from './WatermarkChoice';
 
 import type { Category, EditTarget, Library, Photo, Project } from '../../../shared/api';
 import type { IconType } from 'react-icons';
@@ -20,7 +19,8 @@ type Position = { index: number; total: number } | null;
 type Save = (target: EditTarget) => Promise<void>;
 
 type PhotoActions = {
-  onOpenVersions: (photo: Photo) => void;
+  /** Opens 02 · Detalle de la foto. */
+  onOpenDetail: (photo: Photo) => void;
   onUploadFile: (photo: Photo) => Promise<void>;
   onDelete: (photo: Photo) => void;
   onLibrary: (library: Library) => void;
@@ -40,73 +40,6 @@ const Fact = ({ label, value }: { label: string; value: string }) => (
   </div>
 );
 
-/**
- * A form that saves only the fields that changed (see useChangedFields). `toPatch` turns the dirty
- * values into the change for Sanity; the form resets to the saved values.
- */
-const EditForm = <T extends FieldValues>({
-  defaultValues,
-  onSubmit,
-  children,
-}: {
-  defaultValues: T;
-  onSubmit: (changed: Partial<T>) => Promise<void>;
-  children: ReactNode;
-}) => {
-  const methods = useForm<T>({ defaultValues: defaultValues as never });
-  const [error, setError] = useState<string | null>(null);
-  const { isSubmitting } = methods.formState;
-  const { isDirty, changed: changedFields } = useChangedFields(methods);
-
-  const submit = methods.handleSubmit(async values => {
-    setError(null);
-
-    const changed = Object.fromEntries(
-      changedFields.map(name => [name, typeof values[name] === 'string' ? values[name].trim() : values[name]]),
-    ) as Partial<T>;
-
-    try {
-      await onSubmit(changed);
-      methods.reset(values);
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  });
-
-  return (
-    <FormProvider {...methods}>
-      <form onSubmit={submit} className='flex flex-col gap-4'>
-        {children}
-        {error && (
-          <Typography variant='small' className='text-alert-500'>
-            {error}
-          </Typography>
-        )}
-        <div className='flex gap-2'>
-          <Button type='submit' color='primary' size='small' disabled={!isDirty} isLoading={isSubmitting}>
-            <LuSave /> Guardar en Sanity
-          </Button>
-          <Button
-            color='primary'
-            type='button'
-            variant='text'
-            size='small'
-            disabled={!isDirty}
-            onClick={() => methods.reset()}
-          >
-            Descartar
-          </Button>
-        </div>
-      </form>
-    </FormProvider>
-  );
-};
-
-const required = {
-  required: 'No puede quedar vacío',
-  validate: (v: string) => v.trim() !== '' || 'No puede quedar vacío',
-};
-
 /** A row of the Cloudinary section (Figma 01): icon, label and a value on the right. */
 const Row = ({ icon: Icon, label, children }: { icon: IconType; label: string; children: ReactNode }) => (
   <div className='flex items-center gap-2'>
@@ -120,7 +53,7 @@ const PhotoInspector = ({
   photo,
   library,
   onSave,
-  onOpenVersions,
+  onOpenDetail,
   onUploadFile,
   onDelete,
   onLibrary,
@@ -135,10 +68,10 @@ const PhotoInspector = ({
   position: Position;
   onCloseSelection: () => void;
 } & PhotoActions) => {
-  const [busy, setBusy] = useState<'upload' | 'watermark' | null>(null);
+  const [busy, setBusy] = useState<'upload' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const run = async (kind: 'upload' | 'watermark', action: () => Promise<void>) => {
+  const run = async (kind: 'upload', action: () => Promise<void>) => {
     setBusy(kind);
     setError(null);
 
@@ -187,24 +120,7 @@ const PhotoInspector = ({
       </div>
       <PhotoPlace photo={photo} library={library} viewed={viewed} onLibrary={onLibrary} />
       <Section title='Datos para el sitio'>
-        <EditForm
-          defaultValues={{
-            title: photo.title,
-            description: photo.description,
-            region: photo.region ?? '',
-            altitude: photo.altitude ?? '',
-            provisional: photo.provisional,
-          }}
-          onSubmit={patch => onSave({ type: 'photo', id: photo._id, patch })}
-        >
-          <Input.Controller name='title' label='Título' rules={required} />
-          <Textarea.Controller name='description' label='Descripción (alt)' rows={3} rules={required} />
-          <div className='grid grid-cols-[1fr_7rem] gap-3'>
-            <Input.Controller name='region' label='Lugar' placeholder='Puerto Nariño, Amazonas' />
-            <Input.Controller name='altitude' label='Altitud' placeholder='80m' />
-          </div>
-          <Switch.Controller name='provisional' label='Foto provisional' color='accent' size='small' />
-        </EditForm>
+        <PhotoForm photo={photo} onSave={onSave} />
       </Section>
       <ShotFacts
         shot={{ camera: photo.camera, latitude: photo.latitude, longitude: photo.longitude }}
@@ -233,34 +149,13 @@ const PhotoInspector = ({
           </span>
         </Row>
         <Row icon={LuDroplet} label='Marca de agua'>
-          <Segmented
-            label='Marca de agua'
-            options={[
-              ['on', 'Con marca'],
-              ['off', 'Sin marca'],
-            ]}
-            value={photo.watermark ? 'on' : 'off'}
-            disabled={busy === 'watermark'}
-            onChange={value =>
-              void run('watermark', () =>
-                onSave({ type: 'photo', id: photo._id, patch: { watermark: value === 'on' } }),
-              )
-            }
-          />
+          <WatermarkChoice photo={photo} onSave={onSave} onError={setError} />
         </Row>
-        <span className='t-small text-smoke'>
-          Si la cambias, la foto queda en “Cambió” hasta regenerar sus versiones.
-        </span>
+        <span className='t-small text-smoke'>{WATERMARK_NOTE}</span>
       </Section>
       {uploaded ? (
-        <Button
-          color='primary'
-          variant='outlined'
-          size='small'
-          className='w-full'
-          onClick={() => onOpenVersions(photo)}
-        >
-          <LuLayers /> Ver versiones
+        <Button color='primary' variant='outlined' size='small' className='w-full' onClick={() => onOpenDetail(photo)}>
+          <LuMaximize2 /> Ver detalle
         </Button>
       ) : (
         <Button
@@ -382,7 +277,7 @@ export const Inspector = ({
   project,
   category,
   onSave,
-  onOpenVersions,
+  onOpenDetail,
   onUploadFile,
   onDelete,
   onLibrary,
@@ -395,7 +290,7 @@ export const Inspector = ({
       photo={photo}
       library={library}
       onSave={onSave}
-      onOpenVersions={onOpenVersions}
+      onOpenDetail={onOpenDetail}
       onUploadFile={onUploadFile}
       onDelete={onDelete}
       onLibrary={onLibrary}

@@ -16,7 +16,7 @@ type Props = {
   view: View;
   search: string;
   onSave: (target: EditTarget) => Promise<void>;
-  onOpenVersions: (photo: Photo) => void;
+  onOpenDetail: (photo: Photo) => void;
   onUploadFile: (photo: Photo) => Promise<void>;
   onDelete: (photo: Photo) => void;
   onLibrary: (library: Library) => void;
@@ -48,7 +48,7 @@ export const LibraryPage = ({
   view,
   search,
   onSave,
-  onOpenVersions,
+  onOpenDetail,
   onUploadFile,
   onDelete,
   onLibrary,
@@ -204,7 +204,7 @@ export const LibraryPage = ({
                 focused={photo.key === focusKey}
                 onSelect={event => select(photo.key, event)}
                 onToggle={() => toggle(photo.key)}
-                onOpen={photo.status === 'uploaded' ? () => onOpenVersions(photo) : undefined}
+                onOpen={photo.status === 'uploaded' ? () => onOpenDetail(photo) : undefined}
               />
             ))}
           </div>
@@ -270,7 +270,7 @@ export const LibraryPage = ({
         project={project}
         category={category}
         onSave={onSave}
-        onOpenVersions={onOpenVersions}
+        onOpenDetail={onOpenDetail}
         onUploadFile={onUploadFile}
         onDelete={onDelete}
         onLibrary={onLibrary}
