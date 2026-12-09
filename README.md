@@ -163,4 +163,9 @@ The screens follow the Figma file:
 
 ## Next
 
+- **02 · Detalle de la foto** (designed in Figma): 02 becomes the photo's detail page. Next to the preview, the file
+  data and "Datos de toma"; on the right, an editable "Datos de la foto" card (Ubicación, Marca de agua, Título,
+  Descripción, Lugar, Altitud, Provisional, "Guardar en Sanity") above the versions table. The version tabs over
+  the preview go away: a click on a table row chooses the preview. In 01, "Ver versiones" becomes "Ver detalle".
+  Details in `.claude/CLAUDE.md` → Decisions → Photo detail.
 - Sign and notarize the app with an Apple Developer ID.
