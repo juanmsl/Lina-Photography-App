@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.4.0 · 2026-12-10
+
+## What's Changed
+* 06 · Publicar — revisar cambios by @juanmsl in https://github.com/juanmsl/Lina-Photography-App/pull/27
+* Update the status after 06 · Publicar by @juanmsl in https://github.com/juanmsl/Lina-Photography-App/pull/28
+* Sign and notarize the macOS releases by @juanmsl in https://github.com/juanmsl/Lina-Photography-App/pull/29
+
+
+**Full Changelog**: https://github.com/juanmsl/Lina-Photography-App/compare/v0.3.0...v0.4.0
+
 ## v0.3.0 · 2026-12-10
 
 ## What's Changed
