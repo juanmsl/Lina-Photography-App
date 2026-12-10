@@ -28,16 +28,16 @@ pnpm dist      # build + package for macOS: dist/Revelado-<version>-<arch>.dmg a
 ## CI and releases (GitHub Actions)
 
 - **Checks** (`.github/workflows/checks.yml`): every pull request runs ESLint and `tsc -b`.
-- **Preparar versión** (`prepare-release.yml`): run it by hand from Actions → "Preparar versión" → Run workflow,
+- **Prepare release** (`prepare-release.yml`): run it by hand from Actions → "Prepare release" → Run workflow,
   choosing `patch`, `minor` or `major`. It bumps `package.json`, adds the version's changelog (GitHub's generated
   notes: the pull requests merged since the last release) at the top of `CHANGELOG.md`, and opens the pull request
   "Release vX.Y.Z" with that changelog. It needs Settings → Actions → General → "Allow GitHub Actions to create and
   approve pull requests". That pull request is opened by the workflow's token, so Checks does not run on it; the
   workflow runs ESLint and `tsc -b` itself first.
-- **Publicar versión** (`release.yml`): merging a `release/vX.Y.Z` pull request builds the packages on macOS
+- **Publish release** (`release.yml`): merging a `release/vX.Y.Z` pull request builds the packages on macOS
   (`pnpm dist`) and publishes the GitHub release `vX.Y.Z` with `Revelado-<version>-<arm64|x64>.dmg` and `.zip`
   and the version's section of `CHANGELOG.md` as its notes. If that run fails, fix the cause on `main` and run
-  **Publicar versión** by hand on `main` (Run workflow): it publishes the version in `package.json` if its release
+  **Publish release** by hand on `main` (Run workflow): it publishes the version in `package.json` if its release
   does not exist yet. Re-running the failed run does not help, it uses the original merge commit.
 
 **Signing:** releases are signed with the Developer ID Application certificate and notarized by Apple in

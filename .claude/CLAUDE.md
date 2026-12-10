@@ -53,7 +53,7 @@ the content of https://linanieto.com, whose repo is `lina-nieto` (github.com/jua
 - Signing and notarizing set up (2026-12-10, #29; see Decisions → Signing). Juan's secrets are in GitHub. The
   first release run (v0.4.0, release PR #30) built unsigned packages and stopped at the signature check, so nothing
   was published: electron-builder skips signing in `pull_request` events. Fixed with `CSC_FOR_PULL_REQUEST`
-  (`fix/release-signing`), plus a manual run of "Publicar versión" on main to publish v0.4.0 without a new version.
+  (`fix/release-signing`), plus a manual run of "Publish release" on main to publish v0.4.0 without a new version.
   v0.4.0's changelog also lists #31. Updates moved to electron-updater (2026-12-10, `feat/electron-updater`; see
   Decisions → Updates). Release order: the next release (v0.4.0) carries both; check it opens with a double click
   and that v0.3.0 updates to it, then that v0.4.0 updates to the next one through Squirrel.
@@ -78,7 +78,7 @@ Electron + electron-vite, React 19, TypeScript, Polpo UI, Tailwind v4. Node 24 a
   `git -c user.name="Juan" -c user.email="juanmsl.pk@gmail.com" commit`.
 - When a piece of work is done and checked, Claude pushes its branch and opens the PR against `main` (Juan's
   standing instruction since 2026-12-07); Juan reviews and merges.
-- Releases: never edit the version in package.json by hand. Actions → "Preparar versión" (patch/minor/major) opens
+- Releases: never edit the version in package.json by hand. Actions → "Prepare release" (patch/minor/major) opens
   the "Release vX.Y.Z" pull request with the changelog; merging it builds and publishes the GitHub release.
 - Before handing work over: `pnpm lint`, `pnpm exec tsc -b`, `pnpm build`, and screenshots when the UI changes.
 - Never print or commit secrets.
