@@ -79,7 +79,8 @@ src/
   renderer/   the interface (index.html with a strict CSP)
     src/pages      LibraryPage (01), PhotoDetailPage (02), InboxPage (03), SettingsPage (04)
     src/components TitleBar, Sidebar, PhotoCard, StatusBadge, Inspector, EditForm and PhotoForm (shared by 01 and
-                   02), dialogs (Dialog and its uses, PublishDialog for 06), ProgressPanel, WatermarkCard; versions/ (02) and settings/ (04)
+                   02), dialogs (Dialog and its uses, PublishDialog for 06), ProgressPanel, WatermarkCard;
+                   versions/ (02) and settings/ (04)
 ```
 
 ## Settings and secrets
@@ -182,6 +183,7 @@ The screens follow the Figma file:
 
 ## Next
 
+- Show the Vercel deployment's progress after publishing (see `.claude/CLAUDE.md` → Status for the options).
 - Try 06 · Publicar with real data: discarding, undoing, discarding a watermark change (regenerates) and
   publishing from the dialog.
 - Sign and notarize the app with an Apple Developer ID.
