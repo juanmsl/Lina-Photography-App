@@ -220,6 +220,41 @@ export type DeleteResult = { library: Library; cloudinaryError: string | null };
 
 export type PublishResult = { signed: number; withoutFile: number; deployed: boolean; publishedAt: string };
 
+/** 06 · Publicar: one Sanity document changed since the last publication. */
+export type ChangeKind = 'edited' | 'order' | 'gallery' | 'new' | 'watermark' | 'deleted';
+
+/** One changed field. `before: null` shows `after` alone (a summary, such as gallery moves). */
+export type ChangeField = { label: string; before: string | null; after: string };
+
+export type Change = {
+  id: string;
+  type: 'photo' | 'project' | 'category';
+  kind: ChangeKind;
+  title: string;
+  /** The file (photos) or the route on the site (projects, categories). */
+  detail: string;
+  /** Photo whose thumbnail the row shows (the photo itself, or a project's cover). */
+  photoId: string | null;
+  fields: Array<ChangeField>;
+  /**
+   * yes: written back at once · regenerate: also regenerates the versions (ask first) · delete: a new photo, deleted
+   * through 05 · with-photo: goes with the new photo it received · no: cannot be discarded (`note` says why).
+   */
+  discard: 'yes' | 'regenerate' | 'delete' | 'with-photo' | 'no';
+  note?: string;
+  undo?: boolean;
+};
+
+export type PublishReview = {
+  changes: Array<Change>;
+  /** IDs discarded while the dialog is open, which "Deshacer" can still put back. */
+  discarded: Array<string>;
+  lastPublishedAt: string | null;
+  lastPublishDeployed: boolean | null;
+};
+
+export type DiscardResult = { library: Library; review: PublishReview };
+
 /** Cuarto oscuro or Cuarto claro. */
 export type Theme = 'dark' | 'light';
 
@@ -302,6 +337,10 @@ export type ReveladoApi = {
 
   /** Signs every photo's URLs into Sanity and triggers the Vercel Deploy Hook. */
   publish: () => Promise<PublishResult>;
+  /** The changes since the last publication; `fresh` when the dialog opens (earlier discards can no longer be undone). */
+  getChanges: (fresh?: boolean) => Promise<PublishReview>;
+  discardChange: (id: string) => Promise<DiscardResult>;
+  undoDiscard: (id: string) => Promise<DiscardResult>;
 
   getUpdateStatus: () => Promise<UpdateStatus>;
   /** Looks for a newer release now and, when there is one, downloads it. */
@@ -354,6 +393,9 @@ export const CHANNELS = {
   watermarkTile: 'watermark:tile',
   applyWatermark: 'watermark:apply',
   publish: 'site:publish',
+  getChanges: 'site:changes',
+  discardChange: 'site:discard',
+  undoDiscard: 'site:undo-discard',
   getUpdateStatus: 'update:status',
   checkForUpdates: 'update:check',
   setAutoUpdate: 'update:auto',

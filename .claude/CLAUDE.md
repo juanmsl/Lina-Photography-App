@@ -30,15 +30,18 @@ the content of https://linanieto.com, whose repo is `lina-nieto` (github.com/jua
 - Polpo's `*.Controller` inputs never mark a react-hook-form field dirty: use `useChangedFields`, not
   `formState.isDirty`/`dirtyFields`. Theme tokens go in `@theme static` (Polpo reads them from inline styles).
 - App data while testing: `~/Library/Application Support/lina-revelado-app/` (settings.json, secrets.json,
-  inbox.json, imports/). Deleting the folder resets the app; the secrets are then asked again.
+  inbox.json, snapshots.json, imports/). Deleting the folder resets the app; the secrets are then asked again.
 - Light theme built (2026-12-08, `feat/light-theme`): "Cambiar tema" in the title bar, macOS appearance at start,
   light palette in `index.css`. Checked with screenshots of 01, 04 and 05 in both themes (dev app; following a
   live macOS change was not tried, it needs changing the system appearance).
 - 02 · Detalle de la foto built (2026-12-08, `feat/photo-detail`; see Decisions → Photo detail). Checked in the
   dev app in both themes: a cover photo with unsaved changes, a photo without watermark, Descartar. Saving from 02
   was not tried with real data (it writes to Sanity); it uses the same `save` as the inspector.
-- Next to build: **06 · Publicar — revisar cambios** (designed in Figma 2026-12-09, not built yet; see Decisions →
-  Publish review). It needs a decision first: where the "before" of each change comes from (option A or B there).
+- 06 · Publicar — revisar cambios built (2026-12-10, `feat/publish-review`, option A: local snapshots; see
+  Decisions → Publish review). Checked in the dev app in both themes with fake snapshots written only to the local
+  app data (Sanity untouched): every row kind, the regenerate and 05 confirmations (cancelled), and the no-changes
+  state. Not tried with real data (they write to Sanity, delete or spend credits; ask Juan first): Descartar,
+  Deshacer, discarding a watermark change or a new photo, and publishing from the dialog.
 - Open questions: signing and notarizing (needs Juan's Apple Developer ID); what the site shows for a category
   without projects; whether 03 should also add photos at the start of a gallery; the Figma items with no backing
   yet (Strict transformations and API key rows in Verificación, "Las fotos nuevas llegan con marca", the Versiones
@@ -122,9 +125,9 @@ Electron + electron-vite, React 19, TypeScript, Polpo UI, Tailwind v4. Node 24 a
 - Publishing stays manual: only "Publicar" signs the URLs and calls the Deploy Hook. Every Sanity write outside
   publishing records the document ID in settings.json `unpublished`, and the button turns gold with
   "Publicar · N cambios". A successful deploy clears the IDs that were pending when it started.
-- Publish review (Figma "06 · Publicar — revisar cambios" and "06 · Publicar — sin cambios", designed 2026-12-09, not
-  built yet). "Publicar" (title bar and Configuración → Publicación) no longer publishes at once: it opens a dialog
-  that lists every change since the last publication, lets Juan or Lina discard any of them, and only then publishes.
+- Publish review (Figma "06 · Publicar — revisar cambios" and "06 · Publicar — sin cambios", designed 2026-12-09,
+  built 2026-12-10 in `src/main/changes.ts`, `src/main/snapshots.ts` and `components/PublishDialog.tsx`). "Publicar" (title bar and
+  Configuración → Publicación) no longer publishes at once: it opens a dialog that lists every change since the last publication, lets Juan or Lina discard any of them, and only then publishes.
   - Header: globe icon in a tile, "Publicar en linanieto.com" plus the count in serif gold ("6 cambios"), the line
     "Revisa lo que cambia en el sitio. Si descartas un cambio, vuelve a como está hoy en linanieto.com." and a mono
     summary ("4 fotos · 2 proyectos · 1 categoría · desde la publicación del 7 dic, 9:41 p. m.").
@@ -152,8 +155,18 @@ Electron + electron-vite, React 19, TypeScript, Polpo UI, Tailwind v4. Node 24 a
     en Sanity. Puedes publicar de todos modos para volver a firmar las URLs de las fotos (por ejemplo, después de
     cambiar la marca de agua).", the last publication in mono and "Publicar de todos modos" (outlined).
   - Max height: the window minus 80 px; the list scrolls, header and footer stay. Check both themes.
-  - **To decide when building it (with Juan): where the "before" comes from.** Today `unpublished` only keeps
-    document IDs, which is not enough to show "antes → ahora" or to discard. Two options:
+  - **Chosen (Juan, 2026-12-10): option A, local snapshot.** Built as: `mutate()` in sanity.ts saves the touched
+    documents that have no snapshot yet (one GROQ fetch, before the write) in `snapshots.json`; documents already
+    pending without a snapshot (changed before this existed) show "Revelado no guardó cómo estaba" and cannot be
+    discarded. `untracked` writes (Descartar/Deshacer) skip both the snapshot and `unpublished`. Opening the dialog
+    diffs snapshot vs. published document (ignoring `_rev`, timestamps, `urls`, `key`; gallery and preview rows
+    compared by photo order) and drops the IDs that ended up identical. Discard is refused when "before" points at a
+    photo that no longer exists or when the file was replaced (width/height changed). A watermark change still
+    marked "Cambió" goes back without regenerating; otherwise it regenerates after a confirmation. A new category
+    used by a project cannot be discarded until that project is. "Deshacer" lives in memory in the main process
+    and is forgotten when the dialog opens again or the site is published. settings.json gains
+    `lastPublishDeployed` (null for publications made before it existed). The options were (`unpublished` alone only
+    keeps document IDs, not enough to show "antes → ahora" or to discard):
     - **A · Local snapshot (Claude's recommendation).** The first time the app writes a document after a
       publication, it saves that document as it was (fetched just before the write) in the app's data folder (for
       example `snapshots.json`, keyed by document ID; a created document is saved as "did not exist", a deleted one

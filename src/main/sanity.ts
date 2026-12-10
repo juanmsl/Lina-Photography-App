@@ -1,4 +1,5 @@
 import { markUnpublished, readPlain, readSecrets } from './settings';
+import { rememberBefore, type Doc } from './snapshots';
 
 import type { CheckResult } from '../shared/api';
 
@@ -76,12 +77,24 @@ const touchedIds = (mutations: Array<Mutation>) =>
 
 /**
  * Applies mutations to the published documents. Every change is remembered as not yet on the site until the next
- * publication (`publishing` marks the publication's own writes, which do not count).
+ * publication, and the first write to a document after a publication saves how it was (snapshots.ts), so 06 ·
+ * Publicar can show and discard it. `publishing` marks the publication's own writes and `untracked` the writes of
+ * "Descartar"/"Deshacer", which manage both themselves.
  */
-export const mutate = async (mutations: Array<Mutation>, { dryRun = false, publishing = false } = {}) => {
+export const mutate = async (
+  mutations: Array<Mutation>,
+  { dryRun = false, publishing = false, untracked = false } = {},
+) => {
   const { base, dataset, token } = await connection();
+  const tracked = !dryRun && !publishing && !untracked;
 
   if (!token) throw new Error('Falta el token de Sanity para guardar cambios (Configuración).');
+
+  if (tracked) {
+    await rememberBefore(touchedIds(mutations), (await readPlain()).unpublished, ids =>
+      query<Array<Doc>>('*[_id in $ids]', { ids }),
+    );
+  }
 
   const url = new URL(`${base}/mutate/${dataset}`);
 
@@ -99,7 +112,7 @@ export const mutate = async (mutations: Array<Mutation>, { dryRun = false, publi
 
   const result = await response.json();
 
-  if (!dryRun && !publishing) await markUnpublished(touchedIds(mutations));
+  if (tracked) await markUnpublished(touchedIds(mutations));
 
   return result;
 };
