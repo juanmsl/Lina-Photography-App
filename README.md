@@ -54,17 +54,19 @@ pastes them, they are never printed or committed):
 Locally, `CSC_IDENTITY_AUTO_DISCOVERY=false pnpm dist` builds unsigned packages for testing. Versions up to v0.3.0
 were not signed: the first time, open them with right click → Abrir.
 
-**Updates** (`src/main/updater.ts`): the installed app looks for a newer release itself (Configuración →
-Actualizaciones, "Buscar actualizaciones automáticamente", on by default: at start and every 6 hours; "Buscar ahora"
-any time). Revelado does it by hand (written before the packages were signed, when Squirrel.Mac was not usable): it
-reads `releases/latest` of this public repo, downloads `Revelado-<version>-<arch>.zip`, checks its size and the
-SHA-256 GitHub publishes for the asset, unzips it next to the installed app with `ditto` and checks its bundle ID
-and version. A signed Revelado also requires the new version to be signed by the same team (`codesign --verify`
-against its own Team ID). A strip under the title bar offers "Reiniciar y actualizar"; otherwise the new version replaces the old
-one when the app quits. The replaced bundle is deleted on the next start. If the app cannot write where it is
-installed (opened from the disk image, or a folder owned by another user) it only offers the release page. Only the
-packaged app installs updates. To try it locally, point it at another "latest release" JSON with
-`REVELADO_UPDATE_URL=http://127.0.0.1:8765/latest /path/to/Revelado.app/Contents/MacOS/Revelado`. The icon is `build/icon.png` (made from `build/icon.svg`).
+**Updates** (`src/main/updater.ts`, electron-updater): the installed app looks for a newer release itself
+(Configuración → Actualizaciones, "Buscar actualizaciones automáticamente", on by default: at start and every 6
+hours; "Buscar ahora" any time). It reads `latest-mac.yml` of the latest release of this public repo (written by
+electron-builder, uploaded by `release.yml` with the packages and their `.blockmap`), downloads
+`Revelado-<version>-<arch>.zip` (only the changed blocks when it can) and checks its SHA-512. Squirrel.Mac then takes
+it only if it is signed like the running app (same Developer ID team and bundle ID); only then does a strip under the
+title bar offer "Reiniciar y actualizar", and otherwise it is installed when the app quits. If the app cannot write
+where it is installed (opened from the disk image, or a folder owned by another user) it only offers the release
+page. Only the packaged app installs updates. To try it locally, serve a folder with a `latest-mac.yml` and its zip
+and start the packaged app with `REVELADO_UPDATE_URL=http://127.0.0.1:8765 /path/to/Revelado.app/Contents/MacOS/Revelado`
+(Squirrel refuses an unsigned or linker-signed bundle: sign both with `codesign --force --deep -s -` and serve the
+same bundle to see the whole install). v0.3.0 and earlier had a hand-made updater; it installs the first version
+with electron-updater, and that version removes what it left (`.revelado-update` next to the app). The icon is `build/icon.png` (made from `build/icon.svg`).
 
 ## Stack
 
@@ -200,4 +202,5 @@ The screens follow the Figma file:
 - Show the Vercel deployment's progress after publishing (see `.claude/CLAUDE.md` → Status for the options).
 - Try 06 · Publicar with real data: discarding, undoing, discarding a watermark change (regenerates) and
   publishing from the dialog.
-- Publish the first signed release and check it opens with a double click and updates from v0.3.0.
+- Publish the first signed release (with electron-updater) and check it opens with a double click and updates from
+  v0.3.0; then check the next release updates through Squirrel.

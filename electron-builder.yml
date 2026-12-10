@@ -26,5 +26,12 @@ mac:
   notarize: true
   # Always with the architecture (electron-builder leaves it out for x64): Revelado-<version>-<arch>.dmg / .zip.
   artifactName: ${productName}-${version}-${arch}.${ext}
+# Where electron-updater looks for new versions (app-update.yml inside the app). `pnpm dist` never publishes: with this
+# it also writes dist/latest-mac.yml, which release.yml uploads to the release with the packages.
+publish:
+  provider: github
+  owner: juanmsl
+  repo: Lina-Photography-App
+  releaseType: release
 dmg:
   title: Revelado
