@@ -50,7 +50,10 @@ the content of https://linanieto.com, whose repo is `lina-nieto` (github.com/jua
   access to the whole account or team), or (2) no token: the site's build writes a small file (for example
   `/build.json` with its build time) and the app polls it until it changes, with an estimated bar (Claude's
   recommendation). Not decided yet.
-- Open questions: signing and notarizing (needs Juan's Apple Developer ID); what the site shows for a category
+- Signing and notarizing set up (2026-12-10, `feat/mac-signing`; see Decisions → Signing). Not tried yet: it needs
+  Juan's secrets in GitHub and a release. Checked locally: unsigned `pnpm dist` still works, and the updater's
+  Team ID check accepts an app of the same team and rejects another (tried on installed third-party apps).
+- Open questions: what the site shows for a category
   without projects; whether 03 should also add photos at the start of a gallery; the Figma items with no backing
   yet (Strict transformations and API key rows in Verificación, "Las fotos nuevas llegan con marca", the Versiones
   and Preferencias settings sections).
@@ -192,11 +195,20 @@ Electron + electron-vite, React 19, TypeScript, Polpo UI, Tailwind v4. Node 24 a
       `src/main/changes.ts`); the renderer only gets a list of `{ id, kind, title, file, fields: [{ label, before,
       after }], discard: 'yes' | 'delete' | 'regenerate' | 'no', reason? }`.
 - Updates come from this repo's GitHub releases (public, no token) with a hand-made updater (`src/main/updater.ts`):
-  Squirrel.Mac needs a Developer ID signature. Integrity rests on GitHub's SHA-256 asset digest over HTTPS plus the
-  bundle ID and version in the unzipped Info.plist; `codesign --verify` cannot help, the packages only carry the
-  linker's ad-hoc signature. Bundles are deleted with `/bin/rm -rf`: Electron's `fs` treats `app.asar` as a folder
+  written while the packages were unsigned (Squirrel.Mac needs a Developer ID), kept after signing because it works
+  and is tested. Integrity rests on GitHub's SHA-256 asset digest over HTTPS plus the bundle ID and version in the
+  unzipped Info.plist and, when the running app is signed, `codesign --verify --deep --strict` with the requirement
+  `anchor apple generic and certificate leaf[subject.OU] = "<its own Team ID>"` (read from the running app, nothing
+  hard-coded). Unsigned builds (development, v0.3.0 and earlier) skip that check. Bundles are deleted with `/bin/rm -rf`: Electron's `fs` treats `app.asar` as a folder
   and its recursive `rm` fails inside a bundle. Tested end to end on 2026-12-07 with local fake releases
   (0.1.1 → 0.1.2 → 0.1.3 → 0.1.4): "Reiniciar y actualizar", install on quit and cleanup.
+- Signing (2026-12-10): releases are signed with Juan's Developer ID Application certificate and notarized with an
+  App Store Connect API key, in `release.yml` only. Secrets in GitHub Actions: `MAC_CERT_P12_BASE64`,
+  `MAC_CERT_PASSWORD`, `APPLE_API_KEY_P8`, `APPLE_API_KEY_ID`, `APPLE_API_ISSUER`; Juan pastes them, Claude never
+  reads them. The `.p8` is written to `$RUNNER_TEMP` (mode 600) only for the build step. The workflow fails if any
+  secret is missing (never an unsigned release again, since a signed app refuses unsigned updates) and checks
+  `codesign`, `spctl` and `stapler` before publishing. `electron-builder.yml`: `hardenedRuntime: true`,
+  `notarize: true`, electron-builder's default entitlements.
 - Packaging: every package is a devDependency and main/preload bundle their deps, so the app ships no node_modules.
 - Photo detail (Figma "02 · Detalle de la foto", designed and built 2026-12-08, `pages/PhotoDetailPage.tsx`). 02
   stops being only the versions of a photo and becomes its detail page: everything about the photo, editable, plus

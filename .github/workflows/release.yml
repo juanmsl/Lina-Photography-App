@@ -1,5 +1,6 @@
 # Runs when a "Release vX.Y.Z" pull request (branch release/vX.Y.Z, opened by prepare-release.yml) is merged
-# into main: builds the macOS packages (dmg and zip, arm64 and x64, not signed) and publishes the GitHub
+# into main: builds the macOS packages (dmg and zip, arm64 and x64), signed with the Developer ID and notarized,
+# and publishes the GitHub
 # release vX.Y.Z with them and the version's section of CHANGELOG.md as its notes.
 name: Publicar versión
 
@@ -56,11 +57,49 @@ jobs:
       # A normal install: the postinstall downloads the Electron binary that electron-builder packages.
       - run: pnpm install --frozen-lockfile
 
-      - name: Construir los paquetes
+      # The secrets are pasted by Juan in Settings → Secrets and variables → Actions. A release is never published
+      # unsigned: a signed Revelado refuses updates that are not signed by the same team.
+      - name: Comprobar los secretos de firma
         env:
-          # Not signed (electron-builder.yml has identity: null): never look for a certificate in the keychain.
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-        run: pnpm dist
+          MAC_CERT_P12_BASE64: ${{ secrets.MAC_CERT_P12_BASE64 }}
+          MAC_CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          missing=""
+          for name in MAC_CERT_P12_BASE64 MAC_CERT_PASSWORD APPLE_API_KEY_P8 APPLE_API_KEY_ID APPLE_API_ISSUER; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+
+          if [ -n "$missing" ]; then
+            echo "::error::Faltan secretos para firmar y notarizar:$missing"
+            exit 1
+          fi
+
+      - name: Construir, firmar y notarizar los paquetes
+        env:
+          CSC_LINK: ${{ secrets.MAC_CERT_P12_BASE64 }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          # notarytool reads the key from a file: write it only for this step, readable only by the runner user.
+          export APPLE_API_KEY="$RUNNER_TEMP/AuthKey_$APPLE_API_KEY_ID.p8"
+          trap 'rm -f "$APPLE_API_KEY"' EXIT
+          (umask 077 && printf '%s\n' "$APPLE_API_KEY_P8" > "$APPLE_API_KEY")
+          unset APPLE_API_KEY_P8
+
+          pnpm dist
+
+      - name: Comprobar la firma y la notarización
+        run: |
+          for app in dist/mac*/Revelado.app; do
+            codesign --verify --deep --strict --verbose=2 "$app"
+            spctl --assess --type execute --verbose=2 "$app"
+            xcrun stapler validate "$app"
+          done
 
       - name: Notas del release
         env:
@@ -79,7 +118,7 @@ jobs:
             echo '### Instalar'
             echo
             echo '- Apple Silicon: `Revelado-'"$VERSION"'-arm64.dmg`. Intel: `Revelado-'"$VERSION"'-x64.dmg`.'
-            echo '- No está firmada: la primera vez ábrela con clic derecho → Abrir (o Ajustes del Sistema → Privacidad y seguridad → Abrir igualmente).'
+            echo '- Firmada con Developer ID y notarizada por Apple: se abre con doble clic.'
           } > release-notes.md
 
       - name: Publicar el release
