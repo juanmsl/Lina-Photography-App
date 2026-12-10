@@ -36,7 +36,9 @@ pnpm dist      # build + package for macOS: dist/Revelado-<version>-<arch>.dmg a
   workflow runs ESLint and `tsc -b` itself first.
 - **Publicar versión** (`release.yml`): merging a `release/vX.Y.Z` pull request builds the packages on macOS
   (`pnpm dist`) and publishes the GitHub release `vX.Y.Z` with `Revelado-<version>-<arm64|x64>.dmg` and `.zip`
-  and the version's section of `CHANGELOG.md` as its notes.
+  and the version's section of `CHANGELOG.md` as its notes. If that run fails, fix the cause on `main` and run
+  **Publicar versión** by hand on `main` (Run workflow): it publishes the version in `package.json` if its release
+  does not exist yet. Re-running the failed run does not help, it uses the original merge commit.
 
 **Signing:** releases are signed with the Developer ID Application certificate and notarized by Apple in
 `release.yml` (hardened runtime, `notarize: true` in `electron-builder.yml`), so they open with a double click. The

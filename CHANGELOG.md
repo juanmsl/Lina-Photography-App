@@ -6,6 +6,7 @@
 * 06 · Publicar — revisar cambios by @juanmsl in https://github.com/juanmsl/Lina-Photography-App/pull/27
 * Update the status after 06 · Publicar by @juanmsl in https://github.com/juanmsl/Lina-Photography-App/pull/28
 * Sign and notarize the macOS releases by @juanmsl in https://github.com/juanmsl/Lina-Photography-App/pull/29
+* Update through electron-updater and Squirrel.Mac by @juanmsl in https://github.com/juanmsl/Lina-Photography-App/pull/31
 
 
 **Full Changelog**: https://github.com/juanmsl/Lina-Photography-App/compare/v0.3.0...v0.4.0

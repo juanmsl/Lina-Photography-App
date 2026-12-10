@@ -50,8 +50,11 @@ the content of https://linanieto.com, whose repo is `lina-nieto` (github.com/jua
   access to the whole account or team), or (2) no token: the site's build writes a small file (for example
   `/build.json` with its build time) and the app polls it until it changes, with an estimated bar (Claude's
   recommendation). Not decided yet.
-- Signing and notarizing set up (2026-12-10, #29; see Decisions → Signing). Juan's secrets are in GitHub; not
-  tried yet, it needs a release. Updates moved to electron-updater (2026-12-10, `feat/electron-updater`; see
+- Signing and notarizing set up (2026-12-10, #29; see Decisions → Signing). Juan's secrets are in GitHub. The
+  first release run (v0.4.0, release PR #30) built unsigned packages and stopped at the signature check, so nothing
+  was published: electron-builder skips signing in `pull_request` events. Fixed with `CSC_FOR_PULL_REQUEST`
+  (`fix/release-signing`), plus a manual run of "Publicar versión" on main to publish v0.4.0 without a new version.
+  v0.4.0's changelog also lists #31. Updates moved to electron-updater (2026-12-10, `feat/electron-updater`; see
   Decisions → Updates). Release order: the next release (v0.4.0) carries both; check it opens with a double click
   and that v0.3.0 updates to it, then that v0.4.0 updates to the next one through Squirrel.
 - Open questions: what the site shows for a category
@@ -215,7 +218,9 @@ Electron + electron-vite, React 19, TypeScript, Polpo UI, Tailwind v4. Node 24 a
   reads them. The `.p8` is written to `$RUNNER_TEMP` (mode 600) only for the build step. The workflow fails if any
   secret is missing (never an unsigned release again, since a signed app refuses unsigned updates) and checks
   `codesign`, `spctl` and `stapler` before publishing. `electron-builder.yml`: `hardenedRuntime: true`,
-  `notarize: true`, electron-builder's default entitlements.
+  `notarize: true`, electron-builder's default entitlements. Gotcha: electron-builder skips signing when it sees a
+  pull request (`GITHUB_HEAD_REF`), and release.yml runs on the merged release PR's `closed` event, so the build step
+  sets `CSC_FOR_PULL_REQUEST: 'true'` (safe: only merged `release/v*` PRs of this repo, or a manual run on main).
 - Packaging: every package is a devDependency and main/preload bundle their deps, so the app ships no node_modules.
 - Photo detail (Figma "02 · Detalle de la foto", designed and built 2026-12-08, `pages/PhotoDetailPage.tsx`). 02
   stops being only the versions of a photo and becomes its detail page: everything about the photo, editable, plus
