@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.3.0 · 2026-12-10
+
+## What's Changed
+* docs/light theme by @juanmsl in https://github.com/juanmsl/Lina-Photography-App/pull/18
+* Light theme (Cuarto claro) by @juanmsl in https://github.com/juanmsl/Lina-Photography-App/pull/19
+* Sidebar accordions, double click for versions, inspector actions, file name format by @juanmsl in https://github.com/juanmsl/Lina-Photography-App/pull/20
+* Document the photo detail page design by @juanmsl in https://github.com/juanmsl/Lina-Photography-App/pull/21
+* Photo detail page (02 · Detalle de la foto) by @juanmsl in https://github.com/juanmsl/Lina-Photography-App/pull/22
+* Show version names without the lina_ prefix by @juanmsl in https://github.com/juanmsl/Lina-Photography-App/pull/23
+* Note that the app is the only place that sets up Cloudinary by @juanmsl in https://github.com/juanmsl/Lina-Photography-App/pull/24
+* Document the publish review design and the two options for its history by @juanmsl in https://github.com/juanmsl/Lina-Photography-App/pull/25
+
+
+**Full Changelog**: https://github.com/juanmsl/Lina-Photography-App/compare/v0.2.0...v0.3.0
+
 ## v0.2.0 · 2026-12-08
 
 ## What's Changed
