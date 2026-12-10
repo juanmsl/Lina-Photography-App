@@ -4,10 +4,15 @@
 # release vX.Y.Z with them and the version's section of CHANGELOG.md as its notes.
 name: Publicar versión
 
+#
+# It can also be run by hand (Actions → Publicar versión → Run workflow) on main, to publish the version in
+# package.json when its release does not exist yet: for example after a failed run, once the cause is fixed on main.
+# Re-running a failed run does not help, it uses the workflow and the code of the original merge commit.
 on:
   pull_request:
     types: [closed]
     branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: release
@@ -19,16 +24,19 @@ permissions:
 jobs:
   release:
     name: Construir y publicar el release
-    if: github.event.pull_request.merged == true && startsWith(github.event.pull_request.head.ref, 'release/v')
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event.pull_request.merged == true && startsWith(github.event.pull_request.head.ref, 'release/v'))
     runs-on: macos-latest
     env:
       GH_TOKEN: ${{ github.token }}
+      # Empty when run by hand.
       BRANCH: ${{ github.event.pull_request.head.ref }}
-      MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+      MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
 
       - uses: pnpm/action-setup@v4
 
@@ -42,7 +50,7 @@ jobs:
         run: |
           version=$(node -p "require('./package.json').version")
 
-          if [ "release/v$version" != "$BRANCH" ]; then
+          if [ -n "$BRANCH" ] && [ "release/v$version" != "$BRANCH" ]; then
             echo "::error::package.json dice $version, pero la rama es $BRANCH."
             exit 1
           fi
@@ -84,6 +92,9 @@ jobs:
           APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
           APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          # electron-builder skips signing in pull_request events (it sees GITHUB_HEAD_REF). This one only runs for a
+          # release pull request of this repo already merged into main, or by hand on main, so signing is wanted.
+          CSC_FOR_PULL_REQUEST: 'true'
         run: |
           # notarytool reads the key from a file: write it only for this step, readable only by the runner user.
           export APPLE_API_KEY="$RUNNER_TEMP/AuthKey_$APPLE_API_KEY_ID.p8"
@@ -133,5 +144,5 @@ jobs:
             dist/*.dmg dist/*.zip dist/*.blockmap dist/latest-mac.yml
 
       - name: Borrar la rama de la versión
-        if: success()
+        if: success() && env.BRANCH != ''
         run: git push origin --delete "$BRANCH" || true
