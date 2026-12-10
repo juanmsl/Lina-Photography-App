@@ -16,14 +16,16 @@ import type { UpdateState, UpdateStatus } from '../shared/api';
 /**
  * Updates from the GitHub releases of this app (public repo, no token).
  *
- * The package is not signed with an Apple Developer ID, so Electron's own
- * updater (Squirrel.Mac) cannot be used: it requires a signed app. Instead:
+ * A hand-made updater (Electron's Squirrel.Mac was not usable while the packages were unsigned, and this one already
+ * works and is tested):
  *
  * 1. Ask GitHub for the latest release and compare its tag (vX.Y.Z) with this version.
  * 2. Download `Revelado-<version>-<arch>.zip`, check its SHA-256 against the digest GitHub publishes for the asset
  *    (and its size), and unzip it with `ditto` next to the installed app.
- * 3. Check the new bundle: same bundle ID and the expected version. The package only carries the linker's ad-hoc
- *    signature (no sealed resources), so `codesign --verify` cannot vouch for it: the SHA-256 is what does.
+ * 3. Check the new bundle: same bundle ID and the expected version. When the running app is signed with a
+ *    Developer ID (every release since signing was added), the new one must be too, by the same team:
+ *    `codesign --verify` against the running app's Team ID. Versions from before signing only carry the linker's
+ *    ad-hoc signature, so for them the SHA-256 is what vouches for the package.
  * 4. Swap the bundles when the app quits (or on "Reiniciar y actualizar", which relaunches it). The old bundle is
  *    kept until the next start, so a failed swap puts it back.
  *
@@ -167,6 +169,32 @@ const download = async (asset: Release['assets'][number], file: string, version:
   }
 };
 
+/** The Team ID of a bundle's Developer ID signature, or null when it has none (ad-hoc or unsigned). */
+const teamOf = async (bundle: string) => {
+  // codesign prints the details on stderr, and fails on an unsigned bundle.
+  const { stderr } = await run('/usr/bin/codesign', ['-d', '--verbose=2', bundle]).catch(() => ({ stderr: '' }));
+  const team = /^TeamIdentifier=(\S+)$/m.exec(stderr)?.[1];
+
+  return team && team !== 'not' && /^[A-Z0-9]{10}$/.test(team) ? team : null;
+};
+
+/**
+ * A signed Revelado only accepts an update signed by its own team (Developer ID, Apple's anchor). The team is read
+ * from the running app, so nothing is hard-coded and an unsigned build (development, versions before signing)
+ * keeps relying on the SHA-256 alone.
+ */
+const checkSignature = async (bundle: string, path: string) => {
+  const team = await teamOf(bundle);
+
+  if (!team) return;
+
+  const requirement = `=anchor apple generic and certificate leaf[subject.OU] = "${team}"`;
+
+  await run('/usr/bin/codesign', ['--verify', '--deep', '--strict', `-R${requirement}`, path]).catch(() => {
+    throw new Error('El paquete descargado no está firmado por el mismo equipo que esta versión de Revelado.');
+  });
+};
+
 /** Unzips the new version into the staging folder and checks it is Revelado at that version. */
 const stage = async (zip: string, bundle: string, version: string) => {
   const dir = stagingDir(bundle);
@@ -190,6 +218,8 @@ const stage = async (zip: string, bundle: string, version: string) => {
   if ((await read('CFBundleShortVersionString')) !== version) {
     throw new Error(`El paquete descargado no es la versión ${version}.`);
   }
+
+  await checkSignature(bundle, path);
 
   // Files written by this app are not quarantined, but a copy made by hand could be.
   await run('/usr/bin/xattr', ['-dr', 'com.apple.quarantine', path]).catch(() => undefined);

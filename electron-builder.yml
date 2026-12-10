@@ -1,5 +1,8 @@
 # Packaging for macOS: `pnpm dist` builds out/ and writes Revelado-<version>-<arch>.dmg and .zip to dist/.
-# Not signed or notarized: the first time, open it with right click → Abrir (System Settings → Privacy & Security).
+# Signed with the Developer ID Application certificate and notarized by Apple. In GitHub Actions the certificate
+# comes from CSC_LINK/CSC_KEY_PASSWORD and the notarization key from APPLE_API_KEY, APPLE_API_KEY_ID and
+# APPLE_API_ISSUER (release.yml). Locally, `pnpm dist` signs with a Developer ID found in the keychain (or leaves the
+# app unsigned when there is none) and skips notarization unless those APPLE_API_* variables are set.
 appId: com.linanieto.revelado
 productName: Revelado
 copyright: Lina María Nieto Gómez
@@ -18,7 +21,9 @@ mac:
       arch: [arm64, x64]
     - target: zip
       arch: [arm64, x64]
-  identity: null
+  # Required by notarization. electron-builder adds Electron's default entitlements (JIT for V8).
+  hardenedRuntime: true
+  notarize: true
   # Always with the architecture (electron-builder leaves it out for x64): Revelado-<version>-<arch>.dmg / .zip.
   artifactName: ${productName}-${version}-${arch}.${ext}
 dmg:

@@ -38,15 +38,29 @@ pnpm dist      # build + package for macOS: dist/Revelado-<version>-<arch>.dmg a
   (`pnpm dist`) and publishes the GitHub release `vX.Y.Z` with `Revelado-<version>-<arm64|x64>.dmg` and `.zip`
   and the version's section of `CHANGELOG.md` as its notes.
 
-The package is not signed or notarized: the first time, open it with right click → Abrir (or System Settings →
-Privacy & Security → Abrir igualmente).
+**Signing:** releases are signed with the Developer ID Application certificate and notarized by Apple in
+`release.yml` (hardened runtime, `notarize: true` in `electron-builder.yml`), so they open with a double click. The
+workflow refuses to publish without these repository secrets (Settings → Secrets and variables → Actions; Juan
+pastes them, they are never printed or committed):
+
+| Secret | What |
+| --- | --- |
+| `MAC_CERT_P12_BASE64` | the Developer ID Application certificate exported as `.p12`, in base64 |
+| `MAC_CERT_PASSWORD` | the password of that `.p12` |
+| `APPLE_API_KEY_P8` | the App Store Connect API key (`.p8`, role Developer), used by `notarytool` |
+| `APPLE_API_KEY_ID` | its Key ID |
+| `APPLE_API_ISSUER` | its Issuer ID |
+
+Locally, `CSC_IDENTITY_AUTO_DISCOVERY=false pnpm dist` builds unsigned packages for testing. Versions up to v0.3.0
+were not signed: the first time, open them with right click → Abrir.
 
 **Updates** (`src/main/updater.ts`): the installed app looks for a newer release itself (Configuración →
 Actualizaciones, "Buscar actualizaciones automáticamente", on by default: at start and every 6 hours; "Buscar ahora"
-any time). Electron's own updater (Squirrel.Mac) needs a Developer ID signature, so Revelado does it by hand: it
+any time). Revelado does it by hand (written before the packages were signed, when Squirrel.Mac was not usable): it
 reads `releases/latest` of this public repo, downloads `Revelado-<version>-<arch>.zip`, checks its size and the
 SHA-256 GitHub publishes for the asset, unzips it next to the installed app with `ditto` and checks its bundle ID
-and version. A strip under the title bar offers "Reiniciar y actualizar"; otherwise the new version replaces the old
+and version. A signed Revelado also requires the new version to be signed by the same team (`codesign --verify`
+against its own Team ID). A strip under the title bar offers "Reiniciar y actualizar"; otherwise the new version replaces the old
 one when the app quits. The replaced bundle is deleted on the next start. If the app cannot write where it is
 installed (opened from the disk image, or a folder owned by another user) it only offers the release page. Only the
 packaged app installs updates. To try it locally, point it at another "latest release" JSON with
@@ -186,4 +200,4 @@ The screens follow the Figma file:
 - Show the Vercel deployment's progress after publishing (see `.claude/CLAUDE.md` → Status for the options).
 - Try 06 · Publicar with real data: discarding, undoing, discarding a watermark change (regenerates) and
   publishing from the dialog.
-- Sign and notarize the app with an Apple Developer ID.
+- Publish the first signed release and check it opens with a double click and updates from v0.3.0.
