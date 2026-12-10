@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   checks:
-    name: ESLint y TypeScript
+    name: ESLint and TypeScript
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

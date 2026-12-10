@@ -1,13 +1,12 @@
 # Runs when a "Release vX.Y.Z" pull request (branch release/vX.Y.Z, opened by prepare-release.yml) is merged
 # into main: builds the macOS packages (dmg and zip, arm64 and x64), signed with the Developer ID and notarized,
-# and publishes the GitHub
-# release vX.Y.Z with them and the version's section of CHANGELOG.md as its notes.
-name: Publicar versión
-
+# and publishes the GitHub release vX.Y.Z with them and the version's section of CHANGELOG.md as its notes.
 #
-# It can also be run by hand (Actions → Publicar versión → Run workflow) on main, to publish the version in
+# It can also be run by hand (Actions → Publish release → Run workflow) on main, to publish the version in
 # package.json when its release does not exist yet: for example after a failed run, once the cause is fixed on main.
 # Re-running a failed run does not help, it uses the workflow and the code of the original merge commit.
+name: Publish release
+
 on:
   pull_request:
     types: [closed]
@@ -23,7 +22,7 @@ permissions:
 
 jobs:
   release:
-    name: Construir y publicar el release
+    name: Build and publish the release
     if: >-
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
       (github.event.pull_request.merged == true && startsWith(github.event.pull_request.head.ref, 'release/v'))
@@ -45,18 +44,18 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
 
-      - name: Leer la versión
+      - name: Read the version
         id: version
         run: |
           version=$(node -p "require('./package.json').version")
 
           if [ -n "$BRANCH" ] && [ "release/v$version" != "$BRANCH" ]; then
-            echo "::error::package.json dice $version, pero la rama es $BRANCH."
+            echo "::error::package.json says $version, but the branch is $BRANCH."
             exit 1
           fi
 
           if gh release view "v$version" >/dev/null 2>&1; then
-            echo "::error::El release v$version ya existe."
+            echo "::error::The release v$version already exists."
             exit 1
           fi
 
@@ -67,7 +66,7 @@ jobs:
 
       # The secrets are pasted by Juan in Settings → Secrets and variables → Actions. A release is never published
       # unsigned: a signed Revelado refuses updates that are not signed by the same team.
-      - name: Comprobar los secretos de firma
+      - name: Check the signing secrets
         env:
           MAC_CERT_P12_BASE64: ${{ secrets.MAC_CERT_P12_BASE64 }}
           MAC_CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
@@ -81,11 +80,11 @@ jobs:
           done
 
           if [ -n "$missing" ]; then
-            echo "::error::Faltan secretos para firmar y notarizar:$missing"
+            echo "::error::Missing secrets to sign and notarize:$missing"
             exit 1
           fi
 
-      - name: Construir, firmar y notarizar los paquetes
+      - name: Build, sign and notarize the packages
         env:
           CSC_LINK: ${{ secrets.MAC_CERT_P12_BASE64 }}
           CSC_KEY_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
@@ -104,7 +103,7 @@ jobs:
 
           pnpm dist
 
-      - name: Comprobar la firma y la notarización
+      - name: Check the signature and notarization
         run: |
           for app in dist/mac*/Revelado.app; do
             codesign --verify --deep --strict --verbose=2 "$app"
@@ -112,7 +111,7 @@ jobs:
             xcrun stapler validate "$app"
           done
 
-      - name: Notas del release
+      - name: Release notes
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
@@ -126,13 +125,13 @@ jobs:
           {
             cat notes.md
             echo
-            echo '### Instalar'
+            echo '### Install'
             echo
             echo '- Apple Silicon: `Revelado-'"$VERSION"'-arm64.dmg`. Intel: `Revelado-'"$VERSION"'-x64.dmg`.'
-            echo '- Firmada con Developer ID y notarizada por Apple: se abre con doble clic.'
+            echo '- Signed with a Developer ID and notarized by Apple: it opens with a double click.'
           } > release-notes.md
 
-      - name: Publicar el release
+      - name: Publish the release
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
@@ -143,6 +142,6 @@ jobs:
             --notes-file release-notes.md \
             dist/*.dmg dist/*.zip dist/*.blockmap dist/latest-mac.yml
 
-      - name: Borrar la rama de la versión
+      - name: Delete the release branch
         if: success() && env.BRANCH != ''
         run: git push origin --delete "$BRANCH" || true
