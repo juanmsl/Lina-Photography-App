@@ -221,6 +221,10 @@ Electron + electron-vite, React 19, TypeScript, Polpo UI, Tailwind v4. Node 24 a
   `notarize: true`, electron-builder's default entitlements. Gotcha: electron-builder skips signing when it sees a
   pull request (`GITHUB_HEAD_REF`), and release.yml runs on the merged release PR's `closed` event, so the build step
   sets `CSC_FOR_PULL_REQUEST: 'true'` (safe: only merged `release/v*` PRs of this repo, or a manual run on main).
+  Second gotcha (2026-12-10, manual run of v0.4.0): the `.p12` held an "Apple Development" certificate;
+  electron-builder signed with it and notarization refused every binary ("not signed with a valid Developer ID
+  certificate"). "Check the signing secrets" now imports the `.p12` into a throwaway keychain and fails early unless
+  it has a "Developer ID Application" identity.
 - Packaging: every package is a devDependency and main/preload bundle their deps, so the app ships no node_modules.
 - Photo detail (Figma "02 · Detalle de la foto", designed and built 2026-12-08, `pages/PhotoDetailPage.tsx`). 02
   stops being only the versions of a photo and becomes its detail page: everything about the photo, editable, plus
