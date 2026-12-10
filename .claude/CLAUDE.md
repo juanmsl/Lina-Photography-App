@@ -50,9 +50,10 @@ the content of https://linanieto.com, whose repo is `lina-nieto` (github.com/jua
   access to the whole account or team), or (2) no token: the site's build writes a small file (for example
   `/build.json` with its build time) and the app polls it until it changes, with an estimated bar (Claude's
   recommendation). Not decided yet.
-- Signing and notarizing set up (2026-12-10, `feat/mac-signing`; see Decisions → Signing). Not tried yet: it needs
-  Juan's secrets in GitHub and a release. Checked locally: unsigned `pnpm dist` still works, and the updater's
-  Team ID check accepts an app of the same team and rejects another (tried on installed third-party apps).
+- Signing and notarizing set up (2026-12-10, #29; see Decisions → Signing). Juan's secrets are in GitHub; not
+  tried yet, it needs a release. Updates moved to electron-updater (2026-12-10, `feat/electron-updater`; see
+  Decisions → Updates). Release order: the next release (v0.4.0) carries both; check it opens with a double click
+  and that v0.3.0 updates to it, then that v0.4.0 updates to the next one through Squirrel.
 - Open questions: what the site shows for a category
   without projects; whether 03 should also add photos at the start of a gallery; the Figma items with no backing
   yet (Strict transformations and API key rows in Verificación, "Las fotos nuevas llegan con marca", the Versiones
@@ -194,14 +195,20 @@ Electron + electron-vite, React 19, TypeScript, Polpo UI, Tailwind v4. Node 24 a
     - Either way: the diff and discard logic lives in the main process (`src/main/publish.ts` or a new
       `src/main/changes.ts`); the renderer only gets a list of `{ id, kind, title, file, fields: [{ label, before,
       after }], discard: 'yes' | 'delete' | 'regenerate' | 'no', reason? }`.
-- Updates come from this repo's GitHub releases (public, no token) with a hand-made updater (`src/main/updater.ts`):
-  written while the packages were unsigned (Squirrel.Mac needs a Developer ID), kept after signing because it works
-  and is tested. Integrity rests on GitHub's SHA-256 asset digest over HTTPS plus the bundle ID and version in the
-  unzipped Info.plist and, when the running app is signed, `codesign --verify --deep --strict` with the requirement
-  `anchor apple generic and certificate leaf[subject.OU] = "<its own Team ID>"` (read from the running app, nothing
-  hard-coded). Unsigned builds (development, v0.3.0 and earlier) skip that check. Bundles are deleted with `/bin/rm -rf`: Electron's `fs` treats `app.asar` as a folder
-  and its recursive `rm` fails inside a bundle. Tested end to end on 2026-12-07 with local fake releases
-  (0.1.1 → 0.1.2 → 0.1.3 → 0.1.4): "Reiniciar y actualizar", install on quit and cleanup.
+- Updates come from this repo's GitHub releases (public, no token) with electron-updater (since 2026-12-10,
+  `feat/electron-updater`; a bundled devDependency like the rest). `electron-builder.yml` has `publish: github`, so
+  `pnpm dist` writes `app-update.yml` into the app and `dist/latest-mac.yml`; `release.yml` uploads it with the zips
+  and blockmaps. `autoDownload` is off: the app first checks it can write where it is installed, else it only offers
+  the release page. Gotcha: electron-updater emits `update-downloaded` before Squirrel.Mac has verified the bundle,
+  so the state becomes "ready" only on Electron's own `autoUpdater` `update-downloaded`; a Squirrel rejection arrives
+  as `error` while still "downloading". Squirrel checks the new bundle against the running app's designated
+  requirement (Developer ID team + bundle ID), so the hand-made SHA-256/Team ID checks are gone. Tested locally on
+  2026-12-10 with the packaged app and a local `latest-mac.yml` feed (`REVELADO_UPDATE_URL`): check, download,
+  Squirrel rejecting a linker-signed bundle (shown as an error), and with an ad-hoc sealed copy served as its own
+  update the whole install (quit, ShipIt swap, relaunch). Not tried yet with real signed releases. Transition: the
+  hand-made updater of v0.3.0 and earlier still finds `Revelado-<version>-<arch>.zip` and installs the first
+  electron-updater version, which deletes its leftovers (`.revelado-update` next to the app, `userData/updates`)
+  with `/bin/rm -rf` (Electron's `fs` treats `app.asar` as a folder).
 - Signing (2026-12-10): releases are signed with Juan's Developer ID Application certificate and notarized with an
   App Store Connect API key, in `release.yml` only. Secrets in GitHub Actions: `MAC_CERT_P12_BASE64`,
   `MAC_CERT_PASSWORD`, `APPLE_API_KEY_P8`, `APPLE_API_KEY_ID`, `APPLE_API_ISSUER`; Juan pastes them, Claude never

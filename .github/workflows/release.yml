@@ -130,7 +130,7 @@ jobs:
             --target "$MERGE_SHA" \
             --title "Revelado v$VERSION" \
             --notes-file release-notes.md \
-            dist/*.dmg dist/*.zip
+            dist/*.dmg dist/*.zip dist/*.blockmap dist/latest-mac.yml
 
       - name: Borrar la rama de la versión
         if: success()
