@@ -84,6 +84,28 @@ jobs:
             exit 1
           fi
 
+          # The certificate must be "Developer ID Application": electron-builder would also sign with an "Apple
+          # Development" one, and Apple's notarization then refuses every binary after a long wait. Import it into a
+          # throwaway keychain only to read its identity names, then delete both.
+          keychain="$RUNNER_TEMP/check-identity.keychain-db"
+          p12="$RUNNER_TEMP/check-identity.p12"
+          trap 'security delete-keychain "$keychain" >/dev/null 2>&1 || true; rm -f "$p12"' EXIT
+          keychain_password=$(openssl rand -hex 24)
+
+          (umask 077 && printf '%s' "$MAC_CERT_P12_BASE64" | base64 --decode > "$p12")
+          security create-keychain -p "$keychain_password" "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$p12" -k "$keychain" -P "$MAC_CERT_PASSWORD" -T /usr/bin/codesign >/dev/null
+          # Without -v: an identity whose chain the runner cannot verify is still listed (codesign gets the chain later).
+          identities=$(security find-identity -p codesigning "$keychain" | sed -n 's/^ *[0-9]*) [0-9A-F]* "\([^"]*\)".*/\1/p' | sort -u)
+
+          if ! grep -q '^Developer ID Application: ' <<< "$identities"; then
+            echo "::error::MAC_CERT_P12_BASE64 has no \"Developer ID Application\" certificate (it has: ${identities:-none}). Export the Developer ID Application certificate as .p12 and update MAC_CERT_P12_BASE64 and MAC_CERT_PASSWORD."
+            exit 1
+          fi
+
+          echo "Signing identity: $(grep '^Developer ID Application: ' <<< "$identities" | head -1)"
+
       - name: Build, sign and notarize the packages
         env:
           CSC_LINK: ${{ secrets.MAC_CERT_P12_BASE64 }}

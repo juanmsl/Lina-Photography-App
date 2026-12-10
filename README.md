@@ -47,7 +47,7 @@ pastes them, they are never printed or committed):
 
 | Secret | What |
 | --- | --- |
-| `MAC_CERT_P12_BASE64` | the Developer ID Application certificate exported as `.p12`, in base64 |
+| `MAC_CERT_P12_BASE64` | the **Developer ID Application** certificate (not "Apple Development") exported as `.p12`, in base64 |
 | `MAC_CERT_PASSWORD` | the password of that `.p12` |
 | `APPLE_API_KEY_P8` | the App Store Connect API key (`.p8`, role Developer), used by `notarytool` |
 | `APPLE_API_KEY_ID` | its Key ID |
