@@ -27,6 +27,8 @@ type Plain = {
   sanityDataset: string;
   watermark: WatermarkSettings;
   lastPublishedAt: string | null;
+  /** Whether the last publication reached Vercel (false: only the URLs were signed, there was no Deploy Hook; null: not known, published before it was recorded). */
+  lastPublishDeployed: boolean | null;
   /** Photos whose watermark choice changed after their versions were made (Figma's "Cambió"). */
   changed: Array<string>;
   /** Sanity documents changed since the last publication: the site does not show them yet. */
@@ -41,6 +43,7 @@ const DEFAULTS: Plain = {
   sanityDataset: 'production',
   watermark: DEFAULT_WATERMARK,
   lastPublishedAt: null,
+  lastPublishDeployed: null,
   changed: [],
   unpublished: [],
   autoUpdate: true,
@@ -84,6 +87,15 @@ export const markChanged = async (ids: Array<string>, changed: boolean) => {
   }
 
   await updatePlain({ changed: [...current] });
+};
+
+/** Forgets documents as changed (their change was discarded). */
+export const unmarkUnpublished = async (ids: Array<string>) => {
+  if (!ids.length) return;
+
+  const { unpublished } = await readPlain();
+
+  await updatePlain({ unpublished: unpublished.filter(id => !ids.includes(id)) });
 };
 
 /** Remembers documents changed in Sanity since the last publication. */

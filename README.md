@@ -71,13 +71,15 @@ src/
     inbox.ts      imported photos: web copies, upload, creation in Sanity, place in a project
     exif.ts       shot data read from the original file on import
     publish.ts    versions of a photo, regeneration, publishing (signed URLs + Deploy Hook)
+    snapshots.ts  snapshots.json: each changed document as it was at the last publication
+    changes.ts    06 · Publicar: the changes since the last publication, Descartar and Deshacer
     watermark.ts  the LN watermark tile (the only implementation; the site no longer has one)
   preload/    window.revelado: the only bridge (contextIsolation and sandbox on)
   shared/     api.ts: types and IPC channels shared by both sides
   renderer/   the interface (index.html with a strict CSP)
     src/pages      LibraryPage (01), PhotoDetailPage (02), InboxPage (03), SettingsPage (04)
     src/components TitleBar, Sidebar, PhotoCard, StatusBadge, Inspector, EditForm and PhotoForm (shared by 01 and
-                   02), dialogs (Dialog and its uses), ProgressPanel, WatermarkCard; versions/ (02) and settings/ (04)
+                   02), dialogs (Dialog and its uses, PublishDialog for 06), ProgressPanel, WatermarkCard; versions/ (02) and settings/ (04)
 ```
 
 ## Settings and secrets
@@ -168,11 +170,18 @@ The screens follow the Figma file:
     build uses those URLs (lina-nieto, build/photos-plugin.ts), so it no longer needs `CLOUDINARY_URL` once
     everything is published from here. Editing or uploading never publishes by itself: every Sanity change is
     counted until the next successful deploy, and the button shows "Publicar · N cambios" in gold.
+- **Publicar en linanieto.com** (title bar and Configuración → Publicación): a review dialog before publishing.
+  It lists every document changed since the last publication, grouped in Fotos, Proyectos and Categorías, field by
+  field (before struck through → now). "Descartar" writes the document back to how the site shows it, at once, and
+  "Deshacer" puts the change back while the dialog stays open. A new photo is discarded through the delete
+  confirmation (05), the gallery that received it goes with it, a watermark change asks before regenerating the
+  versions (credits), and a deleted photo cannot be discarded. "Publicar N cambios" runs the publish flow above and
+  shows its progress; with nothing pending the dialog offers "Publicar de todos modos". The "before" is a local
+  snapshot: the first write to a document after a publication saves it as it was in `snapshots.json` (app data
+  folder); a successful deploy drops the snapshots it published.
 
 ## Next
 
-- **Revisar antes de publicar** (designed in Figma, "06 · Publicar — revisar cambios"): "Publicar" opens a dialog
-  with every change since the last publication (photos, projects, categories; field by field, before → now), lets
-  you discard any of them, and then publishes. Where the "before" comes from is still to decide: a local snapshot
-  or Sanity's History API. Details in `.claude/CLAUDE.md` → Decisions → Publish review.
+- Try 06 · Publicar with real data: discarding, undoing, discarding a watermark change (regenerates) and
+  publishing from the dialog.
 - Sign and notarize the app with an Apple Developer ID.

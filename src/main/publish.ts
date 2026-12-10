@@ -1,7 +1,9 @@
+import { forgetUndo } from './changes';
 import { configure, photoPublicId, regeneratePhoto, siteUrls, uploadedPhotoIds, photoVersions } from './cloudinary';
 import { loadLibrary } from './library';
 import { mutate, query } from './sanity';
 import { markChanged, readPlain, readSecrets, updatePlain } from './settings';
+import { dropSnapshots } from './snapshots';
 
 import type { PhotoVersions, Progress, PublishResult } from '../shared/api';
 
@@ -121,8 +123,14 @@ export const publish = async (send: (p: Progress) => void): Promise<PublishResul
 
   await updatePlain({
     lastPublishedAt: publishedAt,
+    lastPublishDeployed: deployed,
     ...(deployed ? { unpublished: unpublished.filter(id => !pending.includes(id)) } : {}),
   });
+
+  // What the site now shows is the new "before" of every published document.
+  if (deployed) await dropSnapshots(pending);
+
+  forgetUndo();
   send({
     task: 'publish',
     stage: 'done',

@@ -15,6 +15,7 @@ import {
 } from '../shared/api';
 
 import { movePhoto, reorderGallery, setCover } from './arrange';
+import { discardChange, getChanges, undoDiscard } from './changes';
 import { applyWatermark, checkCloudinary, planUsage } from './cloudinary';
 import { createCategory, createProject } from './create';
 import { deletePhoto } from './deletion';
@@ -141,6 +142,9 @@ const registerIpc = () => {
   });
 
   handle(CHANNELS.publish, () => publish(send));
+  handle(CHANNELS.getChanges, (fresh?: boolean) => getChanges(fresh === true));
+  handle(CHANNELS.discardChange, (id: string) => discardChange(id));
+  handle(CHANNELS.undoDiscard, (id: string) => undoDiscard(id));
 
   handle(CHANNELS.setTheme, async (theme: Theme) => {
     nativeTheme.themeSource = theme === 'light' ? 'light' : 'dark';

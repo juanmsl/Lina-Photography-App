@@ -6,6 +6,7 @@ import { DeletePhotoDialog } from './components/DeletePhotoDialog';
 import { NewCategoryDialog } from './components/NewCategoryDialog';
 import { NewProjectDialog } from './components/NewProjectDialog';
 import { ProgressPanel } from './components/ProgressPanel';
+import { PublishDialog } from './components/PublishDialog';
 import { Sidebar } from './components/Sidebar';
 import { TitleBar } from './components/TitleBar';
 import { InboxPage } from './pages/InboxPage';
@@ -29,6 +30,7 @@ export const App = () => {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [publishing, setPublishing] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
   const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null);
   const [toDelete, setToDelete] = useState<Photo | null>(null);
   const [usage, setUsage] = useState<PlanUsage | null>(null);
@@ -125,7 +127,8 @@ export const App = () => {
     }
   };
 
-  const publish = async () => {
+  /** The publish flow, run from 06 · Publicar: resolves with the error message, or null when it worked. */
+  const publish = async (): Promise<string | null> => {
     setPublishing(true);
 
     try {
@@ -139,8 +142,10 @@ export const App = () => {
           ? `Publicado: ${result.signed} fotos firmadas. Vercel está construyendo linanieto.com.`
           : `${result.signed} fotos firmadas en Sanity. Guarda el Deploy Hook de Vercel para publicar el sitio desde aquí.`,
       });
+
+      return null;
     } catch (e) {
-      setNotice({ text: (e as Error).message, error: true });
+      return (e as Error).message;
     } finally {
       setPublishing(false);
     }
@@ -163,7 +168,7 @@ export const App = () => {
         settings={settings}
         onSaved={setSettings}
         onLibrary={setLibrary}
-        onPublish={() => void publish()}
+        onPublish={() => setReviewOpen(true)}
         isPublishing={publishing}
         onBack={() => setSettingsOpen(false)}
         library={library}
@@ -237,7 +242,7 @@ export const App = () => {
         settingsOpen={showSettings}
         onToggleSettings={() => setSettingsOpen(open => !open)}
         onImport={() => void importPhotos()}
-        onPublish={() => void publish()}
+        onPublish={() => setReviewOpen(true)}
         isPublishing={publishing}
         unpublished={library?.unpublished ?? 0}
       />
@@ -271,6 +276,15 @@ export const App = () => {
         {content}
       </div>
       <ProgressPanel />
+      {library && (
+        <PublishDialog
+          isOpen={reviewOpen}
+          onClose={() => setReviewOpen(false)}
+          library={library}
+          onLibrary={setLibrary}
+          onPublish={publish}
+        />
+      )}
       {library && toDelete && (
         <DeletePhotoDialog
           key={toDelete._id}
