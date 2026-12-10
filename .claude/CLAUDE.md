@@ -13,9 +13,11 @@ the content of https://linanieto.com, whose repo is `lina-nieto` (github.com/jua
 
 ## Status (December 2026)
 
-- Remote: github.com/juanmsl/Lina-Photography-App. `main` has every screen (01–05) matching the Figma file, uploads,
-  versions, watermark, publishing, packaging, deleting and moving photos, gallery order, EXIF on import,
-  multi-select, new projects and categories, the "Cambió" state and the unpublished-changes count (PRs #1–#12).
+- Remote: github.com/juanmsl/Lina-Photography-App. `main` has every screen (01–06) matching the Figma file, uploads,
+  versions, watermark, publishing with its review dialog, packaging, deleting and moving photos, gallery order,
+  EXIF on import, multi-select, new projects and categories, the "Cambió" state, the unpublished-changes count,
+  automatic updates, the light theme and the photo detail page (PRs #1–#27).
+- Latest release: v0.3.0 (#26). It predates 06 · Publicar (#27), which ships in the next release.
 - Tried for real (2026-12-07, macOS, real accounts): settings, checks, library, editing, import, upload to a
   project, versions, unsigned package, deleting a photo (a test photo that was Macro's cover), moving a photo
   between projects and reordering a gallery (both projects came back identical).
@@ -42,6 +44,12 @@ the content of https://linanieto.com, whose repo is `lina-nieto` (github.com/jua
   app data (Sanity untouched): every row kind, the regenerate and 05 confirmations (cancelled), and the no-changes
   state. Not tried with real data (they write to Sanity, delete or spend credits; ask Juan first): Descartar,
   Deshacer, discarding a watermark change or a new photo, and publishing from the dialog.
+- Idea under discussion (2026-12-10): show the Vercel deployment's progress after "Publicar". Vercel only gives
+  states (queued, building, ready, error), never a percentage; the Deploy Hook only answers with a pending job.
+  Options: (1) a Vercel token in Configuración and polling its deployments API (shows errors, but the token has
+  access to the whole account or team), or (2) no token: the site's build writes a small file (for example
+  `/build.json` with its build time) and the app polls it until it changes, with an estimated bar (Claude's
+  recommendation). Not decided yet.
 - Open questions: signing and notarizing (needs Juan's Apple Developer ID); what the site shows for a category
   without projects; whether 03 should also add photos at the start of a gallery; the Figma items with no backing
   yet (Strict transformations and API key rows in Verificación, "Las fotos nuevas llegan con marca", the Versiones
