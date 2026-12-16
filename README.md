@@ -4,7 +4,8 @@ Desktop app (macOS) to manage the photos of Lina María Nieto Gómez's portfolio
 them by category and project, edit what the site shows about them, upload them to Cloudinary with their versions
 and publish the site. It has a single window: closing it quits the app.
 
-- Design: Figma file `vgZil4fQiwJg4EKcjhsOje` ("Revelado — gestor de fotos de Lina"), page "Pantallas".
+- Design: Figma file `vgZil4fQiwJg4EKcjhsOje` ("Revelado — gestor de fotos de Lina"), page "Pantallas"; the
+  quotes app (Cotizador) is on page "Cotizador" and specified in [`docs/cotizador.md`](docs/cotizador.md).
 - The site: github.com/juanmsl/lina-photography-portfolio (local folder `lina-nieto`). Its content lives in Sanity
   (README → Content in Sanity there); this app is the editor of that content.
 
@@ -100,6 +101,8 @@ src/
                    02), dialogs (Dialog and its uses, PublishDialog for 06), ProgressPanel, WatermarkCard;
                    versions/ (02) and settings/ (04)
 ```
+
+`docs/` holds the specs of what is designed but not built yet (`cotizador.md`).
 
 ## Settings and secrets
 
@@ -201,6 +204,13 @@ The screens follow the Figma file:
 
 ## Next
 
+- **App rail and grid zoom** (designed 2026-12-16): a 60 px rail at the far left ("Fotos", "Cotizar", "Ajustes" at
+  the bottom), Configuración opened from the rail instead of the title bar's gear, smaller photo cards (162 px, 4
+  columns) and a zoom slider next to "Orden del proyecto" (5 / 4 / 3 columns, ⌘+ / ⌘−). Details in
+  `.claude/CLAUDE.md` → Decisions → App rail and grid zoom.
+- **Cotizador** (designed 2026-12-16): quotes for Lina's sessions inside this app: choose the service, client and
+  event, costs, price, and a PDF to download or send by email or WhatsApp. Spec, calculation, statuses, proposed
+  implementation and order of work in [`docs/cotizador.md`](docs/cotizador.md).
 - Show the Vercel deployment's progress after publishing (see `.claude/CLAUDE.md` → Status for the options).
 - Try 06 · Publicar with real data: discarding, undoing, discarding a watermark change (regenerates) and
   publishing from the dialog.

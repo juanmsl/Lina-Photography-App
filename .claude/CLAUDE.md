@@ -7,7 +7,10 @@ the content of https://linanieto.com, whose repo is `lina-nieto` (github.com/jua
   organizar, 04 Configuración, 05 Eliminar foto — confirmación, the frame "Diálogo · si la foto es portada", "01 ·
   Organizar — aviso de actualización", "03 · Nombre del archivo — estados", "06 · Publicar — revisar cambios" and
   "06 · Publicar — sin cambios"; the "— tema claro" copies of 01, 02, 04, 05, 06 and the update banner) and "Recursos" (components and the color variables "Revelado · color", with
-  the modes "Cuarto oscuro" and "Cuarto claro").
+  the modes "Cuarto oscuro" and "Cuarto claro"). Since 2026-12-16 also the page "Cotizador" (the quotes app), the
+  Recursos section "Cotizador · componentes" and the component "Zoom de cuadrícula"; every window in "Pantallas" has
+  the app rail and no gear in the title bar.
+- `docs/cotizador.md`: the spec of the Cotizador (quotes), designed 2026-12-16 and not built yet.
 - Read `README.md` first: commands, structure, settings, what exists and what is next.
 - `.claude/skills/polpo`: how to use the Polpo UI library (copied from lina-nieto). Use it for all UI, never another kit.
 
@@ -57,6 +60,9 @@ the content of https://linanieto.com, whose repo is `lina-nieto` (github.com/jua
   v0.4.0's changelog also lists #31. Updates moved to electron-updater (2026-12-10, `feat/electron-updater`; see
   Decisions → Updates). Release order: the next release (v0.4.0) carries both; check it opens with a double click
   and that v0.3.0 updates to it, then that v0.4.0 updates to the next one through Squirrel.
+- Designed, not built (2026-12-16): the app rail (Revelado and the Cotizador in one app), the grid zoom and the
+  Cotizador. The next work starts there: Decisions → App rail and grid zoom, then `docs/cotizador.md` (suggested
+  order of work and open questions).
 - Open questions: what the site shows for a category
   without projects; whether 03 should also add photos at the start of a gallery; the Figma items with no backing
   yet (Strict transformations and API key rows in Verificación, "Las fotos nuevas llegan con marca", the Versiones
@@ -288,6 +294,24 @@ Electron + electron-vite, React 19, TypeScript, Polpo UI, Tailwind v4. Node 24 a
     Photos and the watermark preview never change. The macOS traffic lights are native (`hiddenInset`).
   - Switch instantly; at most a short crossfade with a view transition, skipped with prefers-reduced-motion.
   - Check every screen and dialog in both themes before handing it over (screenshots of each).
+- App rail and grid zoom (Figma, designed 2026-12-16; Juan chose option B in "Pantallas" → "Propuesta · Cotizador
+  dentro de Revelado"). Revelado and the Cotizador (`docs/cotizador.md`) are one app with two parts.
+  - Rail (component "Riel de apps", Activa = Revelado / Cotizador / Ajustes): a 60 px column at the far left of
+    every screen, before the sidebar; `bg/base` with a right border. Buttons of 48 px: icon (18 px) over a 9 px
+    Geist Mono label: "Fotos" (icono/images), "Cotizar" (icono/presupuesto) and, at the bottom, "Ajustes"
+    (icono/settings). Active: `bg/raised` fill, gold icon, primary label; the rest muted. Shortcuts (proposal):
+    ⌘1 Fotos, ⌘2 Cotizar, ⌘, Ajustes. Each part keeps its own sidebar and title bar; switching should come back to
+    where it was.
+  - The gear leaves the title bar of every screen (Revelado and Cotizador); "Cambiar tema" is now the last control
+    there. 04 · Configuración opens from the rail's "Ajustes" (active there) and is global. Open: drop its "Volver a
+    la biblioteca" (the rail makes it redundant) and add the Cotizador's "Datos del PDF" to it.
+  - Grid: the rail takes 60 px, so the photo cards shrink to keep 4 columns in 714 px: 162 px wide, thumbnail 190 px
+    tall (same proportion as before, 171 × 200), 16 px between columns and 18 px between rows. Applies to every grid
+    (01, 03, 05, 06); the component "Tarjeta de foto" in Recursos was not resized, only the instances.
+  - Zoom (component "Zoom de cuadrícula"): in the Filtros row, before "Orden del proyecto", after a 1 px divider:
+    small images icon, a slider (gold fill, primary knob, `bg/raised` track), large images icon. Three steps:
+    pequeño 5 columns, medio 4 (default), grande 3; ⌘+ / ⌘−. Thumbnails keep the 162:190 proportion at every step.
+    Proposal: remember the step in settings.json (`gridZoom`). 03 · Sin organizar has no Filtros row, so no zoom.
 - Look: Cuarto oscuro and Cuarto claro, following macOS. Sizes in the UI use the `t-*` utilities, not `text-<size>`, because Polpo's `cn`
   drops `text-<size>` next to a text color. Buttons use `color='primary'` (bone): Polpo's default gray is invisible
   on this background. Destructive actions use the Figma Botón variant "Peligro": coral fill with ink text

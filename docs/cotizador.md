@@ -1,0 +1,152 @@
+# Cotizador — quotes inside Revelado
+
+Designed 2026-12-16, not built yet. This is the spec to build it from. Figma: file `vgZil4fQiwJg4EKcjhsOje`,
+page **"Cotizador"** (screens) and page **"Recursos"**, section **"Cotizador · componentes"** (components). The
+decision about how it lives inside Revelado is in page "Pantallas", section "Propuesta · Cotizador dentro de
+Revelado (elegida: B · riel de apps …)".
+
+The Cotizador lets Lina pick the kind of session she is quoting (a wedding, a portrait…), fill in the client and
+event, adjust costs and price, and get a PDF to download or send. It is a second app inside Revelado, reached from
+the app rail.
+
+## Decisions
+
+- **One app, two parts, an app rail (option B, Juan, 2026-12-16).** A 60 px column at the far left of the window:
+  "Fotos" (Revelado), "Cotizar" (Cotizador) and, at the bottom, "Ajustes" (global). Discarded: A, a
+  "Revelado | Cotizador" switcher in the title bar; C, quotes as one more section of Revelado's sidebar.
+- **Configuración moves to the rail.** The gear leaves the title bar of every screen; 04 · Configuración is opened
+  from the rail's "Ajustes" (shown active there) and is global. Each app keeps its own title bar: Revelado's (search,
+  Cloudinary, Importar fotos, Publicar/Recargar, theme) and the Cotizador's (brand "Cotizador" + serif "presupuestos
+  de Lina", "Buscar por cliente o número…", "Nuevo presupuesto", theme).
+- **Same look as Revelado.** Only the "Revelado · color" variables (both modes), Revelado's typefaces (Bricolage
+  Grotesque ExtraBold, Instrument Serif Italic, Hanken Grotesk, Geist Mono) and its components (Botón, Campo,
+  Interruptor). Every screen has a "— tema claro" copy; nothing needed but the variable mode.
+- **The PDF for the client never shows internal numbers**: no costs, no contingency, no margin. It shows what is
+  included, the price, the payments, the conditions and a place to sign.
+- Service cards use colour gradients (like Revelado's photo cards), not photos.
+
+## Layout
+
+Every Cotizador screen has Revelado's four columns: rail · sidebar (260 px) · content · inspector (340 px, live
+summary or the selected quote). Actions sit in a bar at the bottom of the content, like Revelado's selection bar.
+
+- **Sidebar, normal:** PRESUPUESTOS (Todos, Borradores, Enviados, Aceptados, Vencidos, with counts and a status
+  dot), POR SERVICIO (Boda, Retrato, Producto, Arquitectura, Moda…), NEGOCIO (Tarifas, Datos del PDF), and a card at
+  the bottom with the month ("Diciembre · 50 % cerrados · 4 enviados · 2 aceptados · $ 18.600.000 aceptados").
+- **Sidebar, while creating a quote:** "← Presupuestos", NUEVO PRESUPUESTO and the five steps in a vertical list
+  (component "Paso de presupuesto": Hecho / Actual / Pendiente). A done step shows what was chosen ("Boda", "Ana &
+  Luis · 18 abr 2027", "Costo $ 9.435.000", "$ 12.900.000"). At the bottom, "Borrador 2026-014 · Guardado hace un
+  momento. Puedes salir y seguir después."
+
+## Screens (page "Cotizador")
+
+| Frame | What |
+| --- | --- |
+| 01 · Presupuestos | List: title with count, summary line, filter chips, "Más recientes", table (N.º, client and service, event date, total, status). The inspector shows the selected quote: event, price (precio, costo total, te quedan, anticipo), activity, "Seguir editando", "Descargar PDF". |
+| 02 · Presupuestos — primera vez | Empty state: "Todavía no hay presupuestos / empieza por el tipo de sesión", "Revisar mis tarifas", "Crear el primer presupuesto". |
+| 03 · 1 Servicio | Eight cards: Boda, Retrato, Moda, Producto, Arquitectura, Paisaje, Naturaleza (template with N concepts and base price) and "En blanco". Inspector: the template's rubros and base/suggested price, "Editar la plantilla en Tarifas". |
+| 04 · 2 Cliente y evento | Nombres, correo, WhatsApp, cómo llegaron; fecha, lugar, horas de cobertura, invitados, entrega; "Momentos que se cubren" chips. Inspector: summary and estimated price. |
+| 05 · 3 Costos | Rubros (number, serif title, subtotal) with editable rows (component "Fila de costo": concept + detail, quantity stepper, unit, unit value, subtotal, menu), "+ Agregar concepto" per rubro. Inspector: cost per rubro, costo directo, "Agregar rubro". |
+| 06 · 4 Precio | Imprevistos and Margen (slider + value + amount), Redondear (No / 50.000 / 100.000 / 500.000), Descuento, Cobrar IVA (19 %, off), Anticipo (30 / 50 / 100 %), Validez (15 / 30 / 60 días). Inspector: the calculation, price for the client, payments, and "Te quedan $ … · N % del precio después de costos. Solo lo ves tú." |
+| 07 · 5 PDF | Preview of the PDF; options: Tema (Cuarto claro / Cuarto oscuro), Precio por concepto (off), Condiciones (on), Espacio para firmar (on), Nombre del archivo; a note that the PDF never shows costs or margin. Bar: file name and size, "WhatsApp", "Enviar por correo", "Descargar PDF". |
+| 08 · Enviar por correo | Dialog over 07: Para, Asunto, Mensaje, the attachment, "Cancelar" / "Enviar propuesta". Sent from contacto@linanieto.com. |
+| 09 · Propuesta enviada | Confirmation: to whom and when, where the PDF was saved, status Enviado, expiry, "Recordarme hacer seguimiento el 23 dic…" switch, "Abrir la carpeta", "Ver el presupuesto", "Volver a presupuestos". |
+| 10 · Presupuesto 2026-014 — detalle | Header with status pill, "Duplicar", "Editar", "Marcar aceptado"; the PDF as sent with "Descargar de nuevo", "Reenviar", "Abrir la carpeta". Inspector: money (precio, anticipo pendiente, saldo, te quedan), "Registrar un pago", activity timeline. |
+| 11 · Tarifas | Service chips; the selected service's rubros and concepts with default quantities and values (same "Fila de costo"). Inspector: default Imprevistos, Margen, Anticipo, Redondeo, Validez; base and suggested price; "Duplicar servicio". Changes apply only to new quotes. |
+| 12 · Datos del PDF | Tus datos (name in the PDF, email, WhatsApp, Instagram), El PDF (default theme, numbering, save folder, default validity), Envío (send-from address "Conectado", WhatsApp message switch). Inspector: small preview of the PDF. |
+| PDF · Propuesta para la pareja (Cuarto claro) | 1240 × 1754 (A4). Header "Lina Nieto · FOTOGRAFÍA" + number and dates; "Propuesta / para la boda de Ana & Luis"; intro; facts (fecha, lugar, cobertura, entrega); "Qué incluye" (rubros in plain words, no prices); "Inversión total" with anticipo and saldo; conditions; signature lines; footer with contact. Built with the variables in mode "Cuarto claro". |
+
+## Components (Recursos → "Cotizador · componentes")
+
+Riel de apps (Activa = Revelado / Cotizador / Ajustes), Barra de título · Cotizador, Paso de presupuesto (Hecho /
+Actual / Pendiente; Número, Nombre, Detalle), Estado de presupuesto (Borrador, Enviado, Aceptado, Vencido), Chip
+(Activo / Inactivo), Elemento de navegación (Normal / Activo; Texto, Conteo, Con punto), Tarjeta de servicio
+(Seleccionada No / Sí), Fila de costo, Fila de presupuesto (Seleccionada No / Sí), icono/presupuesto. Also new for
+Revelado: Zoom de cuadrícula.
+
+## Calculation
+
+All money in COP, whole pesos, shown as `$ 12.900.000`.
+
+```
+subtotal(concept)   = quantity × unit value
+rubro               = Σ subtotal of its concepts
+costo directo       = Σ rubros
+imprevistos         = round(costo directo × imprevistos %)
+costo total         = costo directo + imprevistos
+margen              = round(costo total × margen %)
+precio sin redondeo = costo total + margen − descuento
+precio              = ceil(precio sin redondeo / paso) × paso      (paso: none, 50.000, 100.000, 500.000)
+redondeo            = precio − precio sin redondeo
+IVA (if on)         = round(precio × 19 %), added on top and shown in the PDF
+anticipo            = precio × anticipo %, saldo = precio − anticipo
+te quedan           = margen + redondeo − descuento   (shown as % of the price)
+```
+
+Example (the Boda template): costo directo 9.435.000, imprevistos 5 % 471.750, costo total 9.906.750, margen 30 %
+2.972.025, redondeo a 100.000 → 12.900.000 (redondeo 21.225), anticipo 50 % 6.450.000, te quedan 2.993.250 (23 %).
+Keep this math in one pure module (for example `src/shared/quote-math.ts`) used by the renderer (live totals) and
+the main process (PDF).
+
+## Statuses
+
+- **Borrador** while being created or edited (saved on every change; leaving the wizard keeps it).
+- **Enviado** when its PDF is downloaded or sent.
+- **Aceptado** by hand ("Marcar aceptado").
+- **Vencido** when the validity passes without being accepted.
+
+Numbering: `<year>-<NNN>` (`2026-014`), sequential per year; the prefix pattern is set in Datos del PDF.
+
+## Service templates (Tarifas)
+
+Each service has rubros → concepts (name, detail, default quantity, unit, unit value) and its defaults (imprevistos,
+margen, anticipo, redondeo, validez). A new quote copies the template; later changes to Tarifas never touch existing
+quotes. The Boda template in Figma: Equipo humano (fotógrafa principal 10 h × 180.000, segundo fotógrafo 8 h ×
+120.000, asistente de iluminación 8 h × 60.000), Preproducción (reunión 150.000, visita técnica 250.000, sesión
+preboda 900.000), Logística (transporte 2 × 180.000, alimentación 3 × 45.000, hospedaje 0 × 220.000), Equipo y
+respaldo (alquiler 350.000, desgaste 200.000, respaldo 80.000), Postproducción (edición 500 × 3.000, retoque 30 ×
+15.000, galería 120.000), Entregables (álbum 1.200.000, impresiones 10 × 35.000, caja con USB 150.000). **These
+values are examples, not Lina's rates:** she has to set the real ones. The other services have no concepts yet.
+
+## Proposed implementation (Claude's proposal; confirm with Juan before building)
+
+- **Storage:** local, like the rest of the app data: `quotes.json` and `rates.json` in
+  `~/Library/Application Support/lina-revelado-app/`, saved PDFs in the folder chosen in Datos del PDF (default
+  `~/Documents/Lina Nieto/Propuestas`). Quotes are private business data, so they do not go to Sanity. The design
+  says "Guardado en este equipo"; a backup is the "Exportar" in Ajustes.
+- **PDF:** rendered in the main process with Electron's `webContents.printToPDF` from a hidden window that loads a
+  print page of the renderer (same React, fonts bundled), A4, no new dependencies. Both themes come from the same
+  CSS variables.
+- **Email:** send through Resend from `contacto@linanieto.com` (the same domain the site's quote form uses) with the
+  PDF attached. Needs a new secret in Ajustes (Resend API key), kept like the others (`safeStorage`) and never sent
+  to the window. Alternative without a secret: open the Mail app with a `mailto:` draft and reveal the PDF in Finder
+  (mailto cannot attach files).
+- **WhatsApp:** `shell.openExternal('https://wa.me/<number>?text=<message>')` and reveal the PDF in Finder to attach
+  it by hand (WhatsApp cannot receive a file from a link).
+- **Follow-up reminder:** a macOS notification (Electron `Notification`) on the chosen date if the app is open, and
+  the quote shows it in its activity.
+- **Shortcuts:** ⌘1 Fotos, ⌘2 Cotizar, ⌘, Ajustes.
+
+## Suggested order of work
+
+1. App rail, global Ajustes, gear out of the title bar, and the grid zoom in Revelado (see `.claude/CLAUDE.md` →
+   Decisions → App rail and grid zoom).
+2. Data layer in the main process (quotes, rates, numbering, statuses) and the math module; 01, 02 and 11 · Tarifas.
+3. The wizard 03–06 with the live inspector; drafts saved on every change.
+4. The PDF (07), saving it, statuses, 09 and 10.
+5. Sending (08 email, WhatsApp), 12 · Datos del PDF and the reminders.
+
+## Open questions
+
+- Email: Resend with an API key, or `mailto:` without one.
+- The real rates and the concepts of the other services (Lina).
+- Should 04 · Configuración (now global) also hold the Cotizador's "Datos del PDF", and lose "Volver a la
+  biblioteca", which the rail makes redundant?
+- The PDF has no logo yet: the LN monogram lives in the portfolio's Figma file.
+- Quotes on more than one Mac (today everything is local).
+
+## Earlier versions
+
+The first design (portfolio Figma `w3WthJXOQOkFUEW9wKw6Gy`, page "App · Cotizador", as a standalone app) and the
+internal cost template for a wedding (same file, page "Plantillas · Presupuestos") are kept for reference; the
+Revelado file is the one to build from.
