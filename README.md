@@ -80,6 +80,7 @@ Tailwind CSS v4, with the palette and typefaces of the site's "Cuarto oscuro" di
 src/
   main/       Node side: window, settings and Keychain, Cloudinary and Sanity
     index.ts      window (hidden-inset title bar) and IPC handlers
+    menu.ts       the app menu: ⌘1 Fotos, ⌘2 Cotizar, ⌘, Ajustes, ⌘+ / ⌘− photo size
     settings.ts   settings.json + secrets.json (encrypted with safeStorage)
     cloudinary.ts names shared with the site (lina/photos, lina/watermark, lina_*), checks, signed URLs
     sanity.ts     GROQ queries and mutations over HTTP, checks
@@ -97,7 +98,8 @@ src/
   shared/     api.ts: types and IPC channels shared by both sides
   renderer/   the interface (index.html with a strict CSP)
     src/pages      LibraryPage (01), PhotoDetailPage (02), InboxPage (03), SettingsPage (04)
-    src/components TitleBar, Sidebar, PhotoCard, StatusBadge, Inspector, EditForm and PhotoForm (shared by 01 and
+    src/quotes     the Cotizador (Cotizar in the rail): QuotesTitleBar, QuotesSidebar, QuotesApp
+    src/components rail/ (AppRail), TitleBar, ThemeButton, GridZoomControl, Sidebar, PhotoCard, StatusBadge, Inspector, EditForm and PhotoForm (shared by 01 and
                    02), dialogs (Dialog and its uses, PublishDialog for 06), ProgressPanel, WatermarkCard;
                    versions/ (02) and settings/ (04)
 ```
@@ -180,6 +182,12 @@ The screens follow the Figma file:
   The main process owns the choice (`nativeTheme.themeSource`); the CSS only reads `prefers-color-scheme` (light
   palette in `index.css`). Photos and the watermark preview look the same in both; dialogs dim with the
   `--color-scrim` token (72 % / 50 %).
+- **Riel de apps:** a 60 px column at the far left switches between **Fotos** (everything above and below), **Cotizar**
+  (the Cotizador, quotes; for now only its frame and the "Todavía no hay presupuestos" empty state, see Next) and,
+  at the bottom, **Ajustes** (04 · Configuración, global). Shortcuts: ⌘1, ⌘2 and ⌘, (also in the menu
+  "Visualización"). Each part comes back as it was left while the app is open.
+- **Zoom de cuadrícula:** a slider in the filters row of 01 sizes the photo cards (pequeño, medio, grande; ⌘+ / ⌘−).
+  It sets the width of each card, so the grid fits as many columns as the window allows; the choice is saved.
 - **04 · Configuración:** the accounts and checks (with a "Verificación" panel and the plan usage), the watermark
   and publishing.
   - **Marca de agua:** width, gap, angle and opacity of the LN tile, with a preview at 50 %. "Aplicar y regenerar"
@@ -204,13 +212,10 @@ The screens follow the Figma file:
 
 ## Next
 
-- **App rail and grid zoom** (designed 2026-12-16): a 60 px rail at the far left ("Fotos", "Cotizar", "Ajustes" at
-  the bottom), Configuración opened from the rail instead of the title bar's gear, smaller photo cards (162 px, 4
-  columns) and a zoom slider next to "Orden del proyecto" (5 / 4 / 3 columns, ⌘+ / ⌘−). Details in
-  `.claude/CLAUDE.md` → Decisions → App rail and grid zoom.
-- **Cotizador** (designed 2026-12-16): quotes for Lina's sessions inside this app: choose the service, client and
-  event, costs, price, and a PDF to download or send by email or WhatsApp. Spec, calculation, statuses, proposed
-  implementation and order of work in [`docs/cotizador.md`](docs/cotizador.md).
+- **Cotizador** (designed 2026-12-16; the rail and its frame are built): quotes for Lina's sessions inside this app:
+  choose the service, client and event, costs, price, and a PDF to download or send by email or WhatsApp. Built in
+  stages, one PR each; next is stage 2 (data, the calculation, the list and Tarifas). Spec, calculation, statuses
+  and stages in [`docs/cotizador.md`](docs/cotizador.md).
 - Show the Vercel deployment's progress after publishing (see `.claude/CLAUDE.md` → Status for the options).
 - Try 06 · Publicar with real data: discarding, undoing, discarding a watermark change (regenerates) and
   publishing from the dialog.

@@ -60,9 +60,13 @@ the content of https://linanieto.com, whose repo is `lina-nieto` (github.com/jua
   v0.4.0's changelog also lists #31. Updates moved to electron-updater (2026-12-10, `feat/electron-updater`; see
   Decisions → Updates). Release order: the next release (v0.4.0) carries both; check it opens with a double click
   and that v0.3.0 updates to it, then that v0.4.0 updates to the next one through Squirrel.
-- Designed, not built (2026-12-16): the app rail (Revelado and the Cotizador in one app), the grid zoom and the
-  Cotizador. The next work starts there: Decisions → App rail and grid zoom, then `docs/cotizador.md` (suggested
-  order of work and open questions).
+- Designed 2026-12-16: the app rail (Revelado and the Cotizador in one app), the grid zoom and the Cotizador.
+  Built in 5 stages, one PR each (Juan's plan, 2026-12-16; see `docs/cotizador.md` → Stages). Stage 1 (rail, global
+  Ajustes, grid zoom, Cotizar skeleton) built 2026-12-16 on `feat/app-rail` (see Decisions → App rail and grid zoom).
+  Checked in the dev app in both themes over the Chrome DevTools Protocol (`electron-vite dev --remoteDebuggingPort`;
+  background clicks from computer use do not reach the Electron window): 01 (all photos and a project), 02, 03, 04,
+  Cotizar's empty state, the zoom steps (⌘= / ⌘−, saved), switching parts and coming back to the same view, and the
+  "Visualización → Cotizar" menu item. Next: stage 2.
 - Open questions: what the site shows for a category
   without projects; whether 03 should also add photos at the start of a gallery; the Figma items with no backing
   yet (Strict transformations and API key rows in Verificación, "Las fotos nuevas llegan con marca", the Versiones
@@ -299,19 +303,39 @@ Electron + electron-vite, React 19, TypeScript, Polpo UI, Tailwind v4. Node 24 a
   - Rail (component "Riel de apps", Activa = Revelado / Cotizador / Ajustes): a 60 px column at the far left of
     every screen, before the sidebar; `bg/base` with a right border. Buttons of 48 px: icon (18 px) over a 9 px
     Geist Mono label: "Fotos" (icono/images), "Cotizar" (icono/presupuesto) and, at the bottom, "Ajustes"
-    (icono/settings). Active: `bg/raised` fill, gold icon, primary label; the rest muted. Shortcuts (proposal):
-    ⌘1 Fotos, ⌘2 Cotizar, ⌘, Ajustes. Each part keeps its own sidebar and title bar; switching should come back to
-    where it was.
+    (icono/settings). Active: `bg/raised` fill, gold icon, primary label; the rest muted. Each part keeps its own
+    sidebar and title bar.
+  - Built (2026-12-16, `components/rail/AppRail.tsx`, `QuoteIcon.tsx` for icono/presupuesto). Juan confirmed:
+    - Shortcuts ⌘1 Fotos, ⌘2 Cotizar, ⌘, Ajustes, in an app menu of its own (`src/main/menu.ts`, which replaces
+      Electron's default: no page zoom). The menu sends `MenuCommand`s to the window (`onMenuCommand`).
+    - Switching parts comes back to the same view: Fotos stays mounted (hidden) while Cotizar or Ajustes shows, so
+      its view, detail, search, filters and selection survive; only while the app is open (it starts in Fotos).
+      Ajustes again (rail or ⌘,) goes back to the app it was opened from.
+    - Without Sanity configured, Fotos shows Configuración with Ajustes active; Cotizar works without it.
+    - Banners (update, notices, library warnings) stay full width under the title bar, above the rail, as in Figma's
+      "01 · Organizar — aviso de actualización".
+    - Cotizar is a skeleton until stage 2 (`src/renderer/src/quotes/`): its title bar, the sidebar with every count
+      at 0 and no month card, and 02's empty state; search, "Nuevo presupuesto", "Revisar mis tarifas", "Crear el
+      primer presupuesto" and the sidebar items are disabled (Polpo's disabled look, like the rest of the app).
   - The gear leaves the title bar of every screen (Revelado and Cotizador); "Cambiar tema" is now the last control
-    there. 04 · Configuración opens from the rail's "Ajustes" (active there) and is global. Open: drop its "Volver a
-    la biblioteca" (the rail makes it redundant) and add the Cotizador's "Datos del PDF" to it.
+    there. 04 · Configuración opens from the rail's "Ajustes" (active there) and is global. Its "Volver a la
+    biblioteca" is gone (Juan, 2026-12-16), although the Figma frame still shows it. Open: add the Cotizador's
+    "Datos del PDF" to it (stage 5).
   - Grid: the rail takes 60 px, so the photo cards shrink to keep 4 columns in 714 px: 162 px wide, thumbnail 190 px
     tall (same proportion as before, 171 × 200), 16 px between columns and 18 px between rows. Applies to every grid
     (01, 03, 05, 06); the component "Tarjeta de foto" in Recursos was not resized, only the instances.
-  - Zoom (component "Zoom de cuadrícula"): in the Filtros row, before "Orden del proyecto", after a 1 px divider:
-    small images icon, a slider (gold fill, primary knob, `bg/raised` track), large images icon. Three steps:
-    pequeño 5 columns, medio 4 (default), grande 3; ⌘+ / ⌘−. Thumbnails keep the 162:190 proportion at every step.
-    Proposal: remember the step in settings.json (`gridZoom`). 03 · Sin organizar has no Filtros row, so no zoom.
+  - Zoom (component "Zoom de cuadrícula"): in the Filtros row, before "Orden del proyecto" (a 1 px divider between
+    them): small images icon, a slider (gold fill, primary knob, `bg/raised` track), large images icon. Three steps;
+    ⌘+ / ⌘−. Thumbnails keep the 162:190 proportion at every step.
+  - Built (2026-12-16): **the zoom sets the card width in px, not the number of columns** (Juan's call, so the grid
+    stays responsive at every window size): `GRID_CARD_WIDTH` in `src/shared/api.ts`, small 128, medium 162 (the
+    default), large 224. The grid (`photo-grid` utility in index.css) fits as many columns as there is room for:
+    at 1440 px that is 5, 4 and 3 like Figma (Figma's 130 and 227 do not fit with the scrollbar, about 705 px of
+    grid). The step is saved in settings.json (`gridZoom`: small/medium/large) and shared through
+    `GridZoomContext`; it applies to every grid, 03 and "Orden del proyecto" included. 03 has no Filtros row, so
+    it follows the step chosen elsewhere. The zoom shows in every library view, not only a project's. ⌘+ / ⌘=
+    / ⌘− are handled by the window (a menu accelerator cannot cover both + and =), only while Fotos is on screen;
+    the menu items only show the shortcut. The slider is Polpo's `Slider`, restyled in index.css (`.grid-zoom`).
 - Look: Cuarto oscuro and Cuarto claro, following macOS. Sizes in the UI use the `t-*` utilities, not `text-<size>`, because Polpo's `cn`
   drops `text-<size>` next to a text color. Buttons use `color='primary'` (bone): Polpo's default gray is invisible
   on this background. Destructive actions use the Figma Botón variant "Peligro": coral fill with ink text

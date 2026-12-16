@@ -3,9 +3,15 @@ import { join } from 'node:path';
 
 import { app, safeStorage } from 'electron';
 
-import { DEFAULT_WATERMARK } from './watermark';
+import {
+  GRID_ZOOMS,
+  type GridZoom,
+  type SettingsInput,
+  type SettingsView,
+  type WatermarkSettings,
+} from '../shared/api';
 
-import type { SettingsInput, SettingsView, WatermarkSettings } from '../shared/api';
+import { DEFAULT_WATERMARK } from './watermark';
 
 /**
  * App settings, kept in the user's data folder
@@ -35,6 +41,8 @@ type Plain = {
   unpublished: Array<string>;
   /** Look for new versions in the GitHub releases at start and every few hours, and download them. */
   autoUpdate: boolean;
+  /** Size of the photo cards in the grids ("Zoom de cuadrícula"). */
+  gridZoom: GridZoom;
 };
 type Secrets = { cloudinaryUrl?: string; sanityToken?: string; deployHookUrl?: string };
 
@@ -47,6 +55,7 @@ const DEFAULTS: Plain = {
   changed: [],
   unpublished: [],
   autoUpdate: true,
+  gridZoom: 'medium',
 };
 
 const dir = () => app.getPath('userData');
@@ -75,6 +84,11 @@ export const updatePlain = async (changes: Partial<Plain>) => {
   await writeJson(plainFile(), plain);
 
   return plain;
+};
+
+/** Remembers the size of the photo cards; anything but a known step is ignored. */
+export const setGridZoom = async (zoom: GridZoom) => {
+  if (GRID_ZOOMS.includes(zoom)) await updatePlain({ gridZoom: zoom });
 };
 
 /** Marks photos as changed (their versions are stale) or clears the mark. */
@@ -177,6 +191,7 @@ export const settingsView = async (): Promise<SettingsView> => {
     },
     watermark: plain.watermark,
     encryptionAvailable: await safeStorage.isAsyncEncryptionAvailable(),
+    gridZoom: GRID_ZOOMS.includes(plain.gridZoom) ? plain.gridZoom : 'medium',
   };
 };
 

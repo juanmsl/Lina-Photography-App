@@ -1,5 +1,4 @@
 import { cn } from 'polpo/helpers';
-import { LuArrowLeft } from 'react-icons/lu';
 
 import type { IconType } from 'react-icons';
 
@@ -9,25 +8,14 @@ type Props = {
   sections: Array<SettingsSection>;
   active: string;
   onSelect: (id: string) => void;
-  /** "Volver a la biblioteca"; hidden when there is no library to go back to yet. */
-  onBack?: () => void;
 };
 
-/** The settings menu of "04 · Configuración": back link, sections (each scrolls to its card) and a note on secrets. */
-export const SettingsNav = ({ sections, active, onSelect, onBack }: Props) => (
+/** The settings menu of "04 · Configuración": sections (each scrolls to its card) and a note on secrets. */
+export const SettingsNav = ({ sections, active, onSelect }: Props) => (
   <nav
     aria-label='Configuración'
     className='flex w-60 shrink-0 flex-col gap-0.5 overflow-y-auto border-r border-border bg-background-paper px-3 pt-[1.125rem] pb-4'
   >
-    {onBack && (
-      <button
-        type='button'
-        onClick={onBack}
-        className='flex items-center gap-2 rounded-md px-2.5 pt-1.5 pb-3.5 text-left t-caption text-ash transition-colors hover:text-foreground'
-      >
-        <LuArrowLeft className='size-3.5' /> Volver a la biblioteca
-      </button>
-    )}
     <span className='eyebrow px-2.5 pt-2 pb-1.5'>Configuración</span>
     {sections.map(({ id, label, icon: Icon }) => {
       const current = id === active;

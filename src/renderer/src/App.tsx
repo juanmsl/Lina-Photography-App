@@ -1,5 +1,21 @@
 import { Button, Typography } from 'polpo/components';
-import { useCallback, useEffect, useState } from 'react';
+import { cn } from 'polpo/helpers';
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
+
+import {
+  GRID_CARD_WIDTH,
+  GRID_ZOOMS,
+  type AppPart,
+  type DeleteResult,
+  type EditTarget,
+  type GridZoom,
+  type InboxItem,
+  type Library,
+  type MenuCommand,
+  type Photo,
+  type PlanUsage,
+  type SettingsView,
+} from '../../shared/api';
 
 import { api } from './api';
 import { DeletePhotoDialog } from './components/DeletePhotoDialog';
@@ -9,14 +25,17 @@ import { ProgressPanel } from './components/ProgressPanel';
 import { PublishDialog } from './components/PublishDialog';
 import { Sidebar } from './components/Sidebar';
 import { TitleBar } from './components/TitleBar';
+import { AppRail } from './components/rail/AppRail';
+import { GridZoomContext } from './grid-zoom';
 import { InboxPage } from './pages/InboxPage';
 import { LibraryPage } from './pages/LibraryPage';
 import { PhotoDetailPage } from './pages/PhotoDetailPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { QuotesApp } from './quotes/QuotesApp';
+import { QuotesTitleBar } from './quotes/QuotesTitleBar';
 import { UpdateBanner } from './updates/UpdateBanner';
 
 import type { View } from './status';
-import type { DeleteResult, EditTarget, InboxItem, Library, Photo, PlanUsage, SettingsView } from '../../shared/api';
 
 type Load = { status: 'idle' | 'loading' | 'ready' | 'error'; error?: string };
 
@@ -27,7 +46,13 @@ export const App = () => {
   const [load, setLoad] = useState<Load>({ status: 'idle' });
   const [view, setView] = useState<View>({ kind: 'all' });
   const [detailKey, setDetailKey] = useState<string | null>(null);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  /*
+   * The part of the app on screen (the rail) and the app Ajustes goes back to. Each part keeps its state while
+   * the other is shown, until the app closes.
+   */
+  const [part, setPart] = useState<AppPart>('photos');
+  const [lastApp, setLastApp] = useState<Exclude<AppPart, 'settings'>>('photos');
+  const [gridZoom, setGridZoom] = useState<GridZoom>('medium');
   const [search, setSearch] = useState('');
   const [publishing, setPublishing] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
@@ -58,7 +83,10 @@ export const App = () => {
   }, []);
 
   useEffect(() => {
-    void api.getSettings().then(setSettings);
+    void api.getSettings().then(next => {
+      setSettings(next);
+      setGridZoom(next.gridZoom);
+    });
     void api.getInbox().then(setInbox);
   }, []);
 
@@ -112,7 +140,7 @@ export const App = () => {
   };
 
   const importPhotos = async () => {
-    setSettingsOpen(false);
+    setPart('photos');
     setDetailKey(null);
     setView({ kind: 'inbox' });
 
@@ -156,25 +184,79 @@ export const App = () => {
     setView(next);
   };
 
-  const showSettings = settingsOpen || (settings !== null && !configured);
+  /** The rail and the app menu: Ajustes again goes back to the app it was opened from. */
+  const select = useCallback(
+    (next: AppPart) => {
+      if (next === 'settings') {
+        setPart(current => (current === 'settings' ? lastApp : 'settings'));
+
+        return;
+      }
+
+      setLastApp(next);
+      setPart(next);
+    },
+    [lastApp],
+  );
+
+  const zoom = useMemo(
+    () => ({
+      zoom: gridZoom,
+      setZoom: (next: GridZoom) => {
+        setGridZoom(next);
+        void api.setGridZoom(next);
+      },
+    }),
+    [gridZoom],
+  );
+
+  // Without Sanity there is no library: Fotos shows Configuración until it is saved. Cotizar does not need it.
+  const showSettings = part === 'settings' || (part === 'photos' && settings !== null && !configured);
+  const photosShown = part === 'photos' && !showSettings;
+
+  // ⌘+ / ⌘− (and ⌘=, the unshifted +) size the photo cards; the menu shows them but the window handles the keys.
+  const step = useCallback(
+    (by: 1 | -1) => {
+      const next = GRID_ZOOMS[GRID_ZOOMS.indexOf(gridZoom) + by];
+
+      if (next) zoom.setZoom(next);
+    },
+    [gridZoom, zoom],
+  );
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!event.metaKey || !photosShown) return;
+
+      if (event.key === '+' || event.key === '=') {
+        event.preventDefault();
+        step(1);
+      } else if (event.key === '-') {
+        event.preventDefault();
+        step(-1);
+      }
+    };
+
+    window.addEventListener('keydown', onKey);
+
+    return () => window.removeEventListener('keydown', onKey);
+  }, [photosShown, step]);
+
+  useEffect(
+    () =>
+      api.onMenuCommand((command: MenuCommand) => {
+        if (command === 'zoomIn' || command === 'zoomOut') {
+          if (photosShown) step(command === 'zoomIn' ? 1 : -1);
+        } else select(command);
+      }),
+    [photosShown, select, step],
+  );
   const detailPhoto = detailKey ? (library?.photos.find(p => p.key === detailKey) ?? null) : null;
 
   let content;
 
-  if (!settings) content = <div className='flex-1' />;
-  else if (showSettings) {
-    content = (
-      <SettingsPage
-        settings={settings}
-        onSaved={setSettings}
-        onLibrary={setLibrary}
-        onPublish={() => setReviewOpen(true)}
-        isPublishing={publishing}
-        onBack={() => setSettingsOpen(false)}
-        library={library}
-      />
-    );
-  } else if (load.status === 'error') {
+  if (!settings || !configured) content = <div className='flex-1' />;
+  else if (load.status === 'error') {
     content = (
       <main className='flex flex-1 flex-col items-center justify-center gap-3 text-center'>
         <Typography variant='header4' noPadding>
@@ -187,7 +269,7 @@ export const App = () => {
           <Button color='primary' variant='outlined' size='small' onClick={() => void refresh()}>
             Reintentar
           </Button>
-          <Button color='primary' variant='text' size='small' onClick={() => setSettingsOpen(true)}>
+          <Button color='primary' variant='text' size='small' onClick={() => setPart('settings')}>
             Revisar configuración
           </Button>
         </div>
@@ -232,97 +314,123 @@ export const App = () => {
   }
 
   return (
-    <div className='flex h-full flex-col bg-background text-foreground'>
-      <TitleBar
-        settings={settings}
-        search={search}
-        setSearch={setSearch}
-        onRefresh={() => void refresh()}
-        isRefreshing={load.status === 'loading'}
-        settingsOpen={showSettings}
-        onToggleSettings={() => setSettingsOpen(open => !open)}
-        onImport={() => void importPhotos()}
-        onPublish={() => setReviewOpen(true)}
-        isPublishing={publishing}
-        unpublished={library?.unpublished ?? 0}
-      />
-      <UpdateBanner />
-      {notice && (
-        <div
-          role='status'
-          className={`flex items-center gap-3 border-b border-border bg-raised px-6 py-2 t-small ${notice.error ? 'text-coral' : 'text-moss'}`}
-        >
-          <span className='flex-1'>{notice.text}</span>
-          <button type='button' onClick={() => setNotice(null)} className='text-ash hover:text-foreground'>
-            Cerrar
-          </button>
-        </div>
-      )}
-      {library?.warnings.length && !showSettings ? (
-        <div className='border-b border-border bg-raised px-6 py-2 t-small text-gold'>{library.warnings.join(' ')}</div>
-      ) : null}
-      <div className='flex min-h-0 flex-1'>
-        {!showSettings && (
-          <Sidebar
-            library={library}
-            inboxCount={inbox.length}
-            view={detailKey ? { kind: 'all' } : view}
-            setView={changeView}
-            usage={usage}
-            onNewCategory={() => setNewCategory(true)}
-            onNewProject={categoryId => setNewProjectIn({ categoryId })}
+    <GridZoomContext value={zoom}>
+      <div
+        className='flex h-full flex-col bg-background text-foreground'
+        style={{ '--card-w': `${GRID_CARD_WIDTH[gridZoom]}px` } as CSSProperties}
+      >
+        {part === 'quotes' ? (
+          <QuotesTitleBar />
+        ) : (
+          <TitleBar
+            settings={settings}
+            search={search}
+            setSearch={setSearch}
+            onRefresh={() => void refresh()}
+            isRefreshing={load.status === 'loading'}
+            settingsOpen={showSettings}
+            active={photosShown}
+            onImport={() => void importPhotos()}
+            onPublish={() => setReviewOpen(true)}
+            isPublishing={publishing}
+            unpublished={library?.unpublished ?? 0}
           />
         )}
-        {content}
+        <UpdateBanner />
+        {notice && (
+          <div
+            role='status'
+            className={`flex items-center gap-3 border-b border-border bg-raised px-6 py-2 t-small ${notice.error ? 'text-coral' : 'text-moss'}`}
+          >
+            <span className='flex-1'>{notice.text}</span>
+            <button type='button' onClick={() => setNotice(null)} className='text-ash hover:text-foreground'>
+              Cerrar
+            </button>
+          </div>
+        )}
+        {library?.warnings.length && photosShown ? (
+          <div className='border-b border-border bg-raised px-6 py-2 t-small text-gold'>
+            {library.warnings.join(' ')}
+          </div>
+        ) : null}
+        <div className='flex min-h-0 flex-1'>
+          <AppRail active={showSettings ? 'settings' : part} onSelect={select} />
+          {/* Fotos stays mounted while another part is shown, so it comes back as it was. */}
+          <div className={cn('flex min-w-0 flex-1', !photosShown && 'hidden')}>
+            <Sidebar
+              library={library}
+              inboxCount={inbox.length}
+              view={detailKey ? { kind: 'all' } : view}
+              setView={changeView}
+              usage={usage}
+              onNewCategory={() => setNewCategory(true)}
+              onNewProject={categoryId => setNewProjectIn({ categoryId })}
+            />
+            {content}
+          </div>
+          {settings && showSettings && (
+            <SettingsPage
+              settings={settings}
+              onSaved={setSettings}
+              onLibrary={setLibrary}
+              onPublish={() => setReviewOpen(true)}
+              isPublishing={publishing}
+              library={library}
+            />
+          )}
+          <div className={cn('flex min-w-0 flex-1', part !== 'quotes' && 'hidden')}>
+            <QuotesApp />
+          </div>
+        </div>
+        <ProgressPanel />
+        {library && (
+          <PublishDialog
+            isOpen={reviewOpen}
+            onClose={() => setReviewOpen(false)}
+            library={library}
+            onLibrary={setLibrary}
+            onPublish={publish}
+          />
+        )}
+        {library && toDelete && (
+          <DeletePhotoDialog
+            key={toDelete._id}
+            photo={toDelete}
+            library={library}
+            isOpen
+            onClose={() => setToDelete(null)}
+            onDeleted={deleted}
+          />
+        )}
+        {library && newProjectIn && (
+          <NewProjectDialog
+            library={library}
+            categoryId={newProjectIn.categoryId}
+            photos={[]}
+            onClose={() => setNewProjectIn(null)}
+            onSubmit={async (project, photoIds) => {
+              const next = await api.createProject(project, photoIds);
+              const created = next.projects.find(
+                p => p.title === project.title.trim() && p.categoryId === project.categoryId,
+              );
+
+              setLibrary(next);
+              setNewProjectIn(null);
+
+              if (created) changeView({ kind: 'project', id: created._id });
+            }}
+          />
+        )}
+        {newCategory && (
+          <NewCategoryDialog
+            onClose={() => setNewCategory(false)}
+            onSubmit={async category => {
+              setLibrary(await api.createCategory(category));
+              setNewCategory(false);
+            }}
+          />
+        )}
       </div>
-      <ProgressPanel />
-      {library && (
-        <PublishDialog
-          isOpen={reviewOpen}
-          onClose={() => setReviewOpen(false)}
-          library={library}
-          onLibrary={setLibrary}
-          onPublish={publish}
-        />
-      )}
-      {library && toDelete && (
-        <DeletePhotoDialog
-          key={toDelete._id}
-          photo={toDelete}
-          library={library}
-          isOpen
-          onClose={() => setToDelete(null)}
-          onDeleted={deleted}
-        />
-      )}
-      {library && newProjectIn && (
-        <NewProjectDialog
-          library={library}
-          categoryId={newProjectIn.categoryId}
-          photos={[]}
-          onClose={() => setNewProjectIn(null)}
-          onSubmit={async (project, photoIds) => {
-            const next = await api.createProject(project, photoIds);
-            const created = next.projects.find(
-              p => p.title === project.title.trim() && p.categoryId === project.categoryId,
-            );
-
-            setLibrary(next);
-            setNewProjectIn(null);
-
-            if (created) changeView({ kind: 'project', id: created._id });
-          }}
-        />
-      )}
-      {newCategory && (
-        <NewCategoryDialog
-          onClose={() => setNewCategory(false)}
-          onSubmit={async category => {
-            setLibrary(await api.createCategory(category));
-            setNewCategory(false);
-          }}
-        />
-      )}
-    </div>
+    </GridZoomContext>
   );
 };

@@ -284,3 +284,59 @@ textarea {
     padding-block: 0.3125rem;
   }
 }
+
+/*
+ * Photo grids (01, 03 and the gallery order): cards of a fixed width set by "Zoom de cuadrícula" (--card-w on the
+ * app root, from GRID_CARD_WIDTH), as many columns as fit, 16 px between columns and 18 px between rows. The
+ * thumbnail keeps Figma's 162:190 proportion at every size.
+ */
+@utility photo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, var(--card-w, 162px));
+  column-gap: 1rem;
+  row-gap: 1.125rem;
+}
+
+@utility photo-thumb {
+  aspect-ratio: 162 / 190;
+}
+
+/*
+ * "Zoom de cuadrícula" (Figma): a 3 px track, gold up to the knob (--fill, set by GridZoomControl) and raised after
+ * it, and a 12 px knob in the primary color. Polpo's slider is bigger by default.
+ */
+@layer components {
+  .grid-zoom .polpo-slider {
+    &::-webkit-slider-runnable-track {
+      height: 3px;
+      background: linear-gradient(
+        to right,
+        var(--color-gold) var(--fill, 50%),
+        var(--color-raised) var(--fill, 50%)
+      );
+    }
+
+    &::-webkit-slider-thumb {
+      width: 12px;
+      height: 12px;
+      margin-top: -4.5px;
+      background: var(--color-bone);
+    }
+
+    &:focus,
+    &:hover {
+      &::-webkit-slider-runnable-track {
+        background: linear-gradient(
+          to right,
+          var(--color-gold) var(--fill, 50%),
+          var(--color-raised) var(--fill, 50%)
+        );
+      }
+
+      &::-webkit-slider-thumb {
+        background: var(--color-bone);
+        box-shadow: 0 0 0 4px hsl(from var(--color-bone) h s l / 25%);
+      }
+    }
+  }
+}

@@ -4,6 +4,7 @@ import { useMemo, useState, type MouseEvent } from 'react';
 import { LuArrowUpDown, LuChevronRight, LuCloudUpload, LuFolderInput } from 'react-icons/lu';
 
 import { GalleryOrder } from '../components/GalleryOrder';
+import { GridZoomControl } from '../components/GridZoomControl';
 import { Inspector } from '../components/Inspector';
 import { PhotoCard } from '../components/PhotoCard';
 import { MoveDialog, UploadDialog, versionsOf } from '../components/SelectionDialogs';
@@ -173,18 +174,24 @@ export const LibraryPage = ({
               {label} · {count(value)}
             </button>
           ))}
-          {project && project.gallery.length > 0 && orderingId !== project._id && (
-            <button
-              type='button'
-              onClick={() => {
-                clearSelection();
-                setOrderingId(project._id);
-              }}
-              className='ml-auto flex items-center gap-1.5 t-label text-ash transition-colors hover:text-foreground'
-            >
-              Orden del proyecto <LuArrowUpDown className='size-3.5' />
-            </button>
-          )}
+          <div className='ml-auto flex items-center gap-1.5'>
+            <GridZoomControl />
+            {project && project.gallery.length > 0 && orderingId !== project._id && (
+              <>
+                <span className='h-4 w-px bg-border' aria-hidden />
+                <button
+                  type='button'
+                  onClick={() => {
+                    clearSelection();
+                    setOrderingId(project._id);
+                  }}
+                  className='flex items-center gap-1.5 t-label text-ash transition-colors hover:text-foreground'
+                >
+                  Orden del proyecto <LuArrowUpDown className='size-3.5' />
+                </button>
+              </>
+            )}
+          </div>
         </div>
         {project && orderingId === project._id ? (
           <GalleryOrder
@@ -195,7 +202,7 @@ export const LibraryPage = ({
             onClose={() => setOrderingId(null)}
           />
         ) : shown.length ? (
-          <div className='grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-x-5 gap-y-6'>
+          <div className='photo-grid'>
             {shown.map(photo => (
               <PhotoCard
                 key={photo._id}

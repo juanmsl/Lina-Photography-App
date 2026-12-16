@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron';
 
-import { CHANNELS, type Progress, type ReveladoApi, type UpdateStatus } from '../shared/api';
+import { CHANNELS, type MenuCommand, type Progress, type ReveladoApi, type UpdateStatus } from '../shared/api';
 
 /** Push channels: the main process sends, the window listens. */
 const subscribe =
@@ -25,7 +25,7 @@ const invoke =
 const api = {
   ...Object.fromEntries(
     Object.entries(CHANNELS)
-      .filter(([name]) => !['onProgress', 'onUpdateStatus', 'importFiles'].includes(name))
+      .filter(([name]) => !['onProgress', 'onUpdateStatus', 'onMenuCommand', 'importFiles'].includes(name))
       .map(([name, channel]) => [name, invoke(channel)]),
   ),
   // Dropped files only reach the main process as paths, which only the preload can read.
@@ -33,6 +33,7 @@ const api = {
     ipcRenderer.invoke(CHANNELS.importFiles, files.map(file => webUtils.getPathForFile(file)).filter(Boolean)),
   onProgress: subscribe<Progress>(CHANNELS.onProgress),
   onUpdateStatus: subscribe<UpdateStatus>(CHANNELS.onUpdateStatus),
+  onMenuCommand: subscribe<MenuCommand>(CHANNELS.onMenuCommand),
 } as unknown as ReveladoApi;
 
 contextBridge.exposeInMainWorld('revelado', api);

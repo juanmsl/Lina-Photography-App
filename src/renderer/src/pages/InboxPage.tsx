@@ -308,7 +308,7 @@ export const InboxPage = ({ inbox, setInbox, library, setLibrary }: Props) => {
           </Typography>
         )}
         {inbox.length > 0 ? (
-          <div className='grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-x-5 gap-y-6'>
+          <div className='photo-grid'>
             {inbox.map(item => {
               const isSelected = selected.includes(item.id);
               const place = labelOf(item.projectId);
@@ -324,7 +324,7 @@ export const InboxPage = ({ inbox, setInbox, library, setLibrary }: Props) => {
                 >
                   <div
                     className={cn(
-                      'relative h-50 w-full overflow-hidden rounded-md border-2 bg-raised transition-colors',
+                      'photo-thumb relative w-full overflow-hidden rounded-md border-2 bg-raised transition-colors',
                       isSelected ? 'border-gold' : 'border-transparent group-hover:border-graphite',
                     )}
                   >

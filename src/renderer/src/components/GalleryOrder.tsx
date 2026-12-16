@@ -70,7 +70,7 @@ export const GalleryOrder = ({ project, library, onLibrary, onClose }: Props) =>
 
   return (
     <>
-      <div className='grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-x-5 gap-y-6'>
+      <div className='photo-grid'>
         {photos.map((photo, i) => (
           <div
             key={photo._id}
