@@ -1,6 +1,6 @@
 # Cotizador — quotes inside Revelado
 
-Designed 2026-12-16, not built yet. This is the spec to build it from. Figma: file `vgZil4fQiwJg4EKcjhsOje`,
+Designed 2026-12-16; being built in stages (see Stages). This is the spec to build it from. Figma: file `vgZil4fQiwJg4EKcjhsOje`,
 page **"Cotizador"** (screens) and page **"Recursos"**, section **"Cotizador · componentes"** (components). The
 decision about how it lives inside Revelado is in page "Pantallas", section "Propuesta · Cotizador dentro de
 Revelado (elegida: B · riel de apps …)".
@@ -125,12 +125,17 @@ values are examples, not Lina's rates:** she has to set the real ones. The other
   it by hand (WhatsApp cannot receive a file from a link).
 - **Follow-up reminder:** a macOS notification (Electron `Notification`) on the chosen date if the app is open, and
   the quote shows it in its activity.
-- **Shortcuts:** ⌘1 Fotos, ⌘2 Cotizar, ⌘, Ajustes.
+- **Shortcuts:** ⌘1 Fotos, ⌘2 Cotizar, ⌘, Ajustes (confirmed and built in stage 1).
 
-## Suggested order of work
+## Stages
 
-1. App rail, global Ajustes, gear out of the title bar, and the grid zoom in Revelado (see `.claude/CLAUDE.md` →
-   Decisions → App rail and grid zoom).
+Juan's plan (2026-12-16): one PR per stage, each started only after the previous one is merged, with the stage's
+open questions asked first.
+
+1. **Built (2026-12-16, `feat/app-rail`).** App rail, global Ajustes, gear out of the title bar, grid zoom in
+   Revelado (see `.claude/CLAUDE.md` → Decisions → App rail and grid zoom), and Cotizar as a skeleton: its title
+   bar, its sidebar (counts at 0, no month card) and 02's empty state, with every action disabled
+   (`src/renderer/src/quotes/`).
 2. Data layer in the main process (quotes, rates, numbering, statuses) and the math module; 01, 02 and 11 · Tarifas.
 3. The wizard 03–06 with the live inspector; drafts saved on every change.
 4. The PDF (07), saving it, statuses, 09 and 10.
@@ -140,8 +145,9 @@ values are examples, not Lina's rates:** she has to set the real ones. The other
 
 - Email: Resend with an API key, or `mailto:` without one.
 - The real rates and the concepts of the other services (Lina).
-- Should 04 · Configuración (now global) also hold the Cotizador's "Datos del PDF", and lose "Volver a la
-  biblioteca", which the rail makes redundant?
+- Should 04 · Configuración (now global) also hold the Cotizador's "Datos del PDF"? (Stage 5. Its "Volver a la
+  biblioteca" is already gone.)
+- A backup "Exportar" in Ajustes is mentioned under Storage but is in no stage yet.
 - The PDF has no logo yet: the LN monogram lives in the portfolio's Figma file.
 - Quotes on more than one Mac (today everything is local).
 

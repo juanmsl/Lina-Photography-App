@@ -34,7 +34,7 @@ export const PhotoCard = ({ photo, checked, focused, onSelect, onToggle, onOpen 
     >
       <div
         className={cn(
-          'relative h-50 w-full overflow-hidden rounded-md border-2 bg-raised transition-colors',
+          'photo-thumb relative w-full overflow-hidden rounded-md border-2 bg-raised transition-colors',
           checked || focused ? 'border-gold' : 'border-transparent group-hover:border-graphite',
         )}
       >

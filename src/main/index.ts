@@ -10,6 +10,7 @@ import {
   type NewProject,
   type Progress,
   type SettingsInput,
+  type GridZoom,
   type Theme,
   type WatermarkSettings,
 } from '../shared/api';
@@ -29,9 +30,10 @@ import {
   uploadInbox,
 } from './inbox';
 import { edit, loadLibrary } from './library';
+import { setAppMenu } from './menu';
 import { getVersions, publish, regenerate, regenerateAll } from './publish';
 import { checkSanity } from './sanity';
-import { forgetCloudinary, saveSettings, settingsView } from './settings';
+import { forgetCloudinary, saveSettings, setGridZoom, settingsView } from './settings';
 import { checkForUpdates, installUpdate, openRelease, setAutoUpdate, startUpdater, updateStatus } from './updater';
 import { watermarkTileSvg } from './watermark';
 
@@ -149,6 +151,7 @@ const registerIpc = () => {
   handle(CHANNELS.setTheme, async (theme: Theme) => {
     nativeTheme.themeSource = theme === 'light' ? 'light' : 'dark';
   });
+  handle(CHANNELS.setGridZoom, (zoom: GridZoom) => setGridZoom(zoom));
 
   handle(CHANNELS.getUpdateStatus, updateStatus);
   handle(CHANNELS.checkForUpdates, () => checkForUpdates(true));
@@ -172,6 +175,7 @@ void app.whenReady().then(() => {
   nativeTheme.on('updated', () => mainWindow?.setBackgroundColor(background()));
 
   registerIpc();
+  setAppMenu(() => mainWindow);
   createWindow();
   void startUpdater(status => mainWindow?.webContents.send(CHANNELS.onUpdateStatus, status));
 });

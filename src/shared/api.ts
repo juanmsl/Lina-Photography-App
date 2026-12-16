@@ -29,7 +29,28 @@ export type SettingsView = {
   watermark: WatermarkSettings;
   /** Whether secrets can be stored safely on this computer (macOS Keychain through Electron's safeStorage). */
   encryptionAvailable: boolean;
+  /** Size of the photo cards in the grids (Figma "Zoom de cuadrícula"). */
+  gridZoom: GridZoom;
 };
+
+/** The steps of "Zoom de cuadrícula": pequeño, medio (the default) and grande. */
+export type GridZoom = 'small' | 'medium' | 'large';
+
+export const GRID_ZOOMS: Array<GridZoom> = ['small', 'medium', 'large'];
+
+/**
+ * Width in px of a photo card at each step; its thumbnail keeps Figma's 162:190 proportion. The grid fits as many
+ * columns as the window allows: at 1440 px (about 705 px of grid once the scrollbar is out, 16 px gaps) that is
+ * 5, 4 and 3, as in Figma (which draws 130, 162 and 227 in 714 px; the ends are a little smaller to leave room for
+ * the scrollbar).
+ */
+export const GRID_CARD_WIDTH: Record<GridZoom, number> = { small: 128, medium: 162, large: 224 };
+
+/** The two parts of the app in the rail, plus the global Ajustes. */
+export type AppPart = 'photos' | 'quotes' | 'settings';
+
+/** What the app menu asks the window to do (its shortcuts: ⌘1, ⌘2, ⌘, and ⌘+ / ⌘−). */
+export type MenuCommand = AppPart | 'zoomIn' | 'zoomOut';
 
 /** What Configuración sends to save. Empty secret fields keep the saved value. */
 export type SettingsInput = {
@@ -356,11 +377,15 @@ export type ReveladoApi = {
    * `prefers-color-scheme`.
    */
   setTheme: (theme: Theme) => Promise<void>;
+  /** Remembers the size of the photo cards (settings.json `gridZoom`). */
+  setGridZoom: (zoom: GridZoom) => Promise<void>;
 
   /** Subscribes to progress messages; returns the unsubscribe function. */
   onProgress: (listener: (progress: Progress) => void) => () => void;
   /** Subscribes to update status changes; returns the unsubscribe function. */
   onUpdateStatus: (listener: (status: UpdateStatus) => void) => () => void;
+  /** Subscribes to the app menu's commands; returns the unsubscribe function. */
+  onMenuCommand: (listener: (command: MenuCommand) => void) => () => void;
 };
 
 export const CHANNELS = {
@@ -402,6 +427,8 @@ export const CHANNELS = {
   installUpdate: 'update:install',
   openRelease: 'update:open-release',
   setTheme: 'theme:set',
+  setGridZoom: 'grid:zoom',
   onProgress: 'progress',
   onUpdateStatus: 'update:changed',
+  onMenuCommand: 'menu:command',
 } as const satisfies Record<keyof ReveladoApi, string>;

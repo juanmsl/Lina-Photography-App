@@ -1,9 +1,9 @@
 import { Button, Input, Typography } from 'polpo/components';
 import { cn } from 'polpo/helpers';
 import { useEffect, useRef } from 'react';
-import { LuGlobe, LuMoon, LuPlus, LuRefreshCw, LuSearch, LuSettings, LuSun } from 'react-icons/lu';
+import { LuGlobe, LuPlus, LuRefreshCw, LuSearch } from 'react-icons/lu';
 
-import { toggleTheme, useTheme } from '../theme';
+import { ThemeButton } from './ThemeButton';
 
 import type { SettingsView } from '../../../shared/api';
 
@@ -13,8 +13,10 @@ type Props = {
   setSearch: (value: string) => void;
   onRefresh: () => void;
   isRefreshing: boolean;
+  /** Ajustes is open: the photo controls are disabled. */
   settingsOpen: boolean;
-  onToggleSettings: () => void;
+  /** Fotos is the part on screen (⌘K only focuses this search then). */
+  active: boolean;
   onImport: () => void;
   onPublish: () => void;
   isPublishing: boolean;
@@ -25,7 +27,7 @@ type Props = {
 /**
  * The window's title bar: it drags the window and leaves room on the left for
  * the macOS traffic lights (titleBarStyle "hiddenInset"). Its controls opt out
- * of the drag region.
+ * of the drag region. Configuración is not here: it opens from the rail's Ajustes.
  */
 export const TitleBar = ({
   settings,
@@ -34,7 +36,7 @@ export const TitleBar = ({
   onRefresh,
   isRefreshing,
   settingsOpen,
-  onToggleSettings,
+  active,
   onImport,
   onPublish,
   isPublishing,
@@ -42,11 +44,11 @@ export const TitleBar = ({
 }: Props) => {
   const connected = Boolean(settings?.cloudinary.saved && settings.sanity.projectId);
   const searchRef = useRef<HTMLInputElement>(null);
-  const light = useTheme() === 'light';
-  const themeLabel = light ? 'Apagar la luz' : 'Encender la luz';
 
   // ⌘K focuses the search, as the hint in the field says.
   useEffect(() => {
+    if (!active) return undefined;
+
     const onKey = (event: KeyboardEvent) => {
       if (event.metaKey && event.key.toLowerCase() === 'k') {
         event.preventDefault();
@@ -57,7 +59,7 @@ export const TitleBar = ({
     window.addEventListener('keydown', onKey);
 
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [active]);
 
   return (
     <header className='app-drag flex h-12 shrink-0 items-center gap-4 border-b border-border bg-background-paper pr-4 pl-24'>
@@ -125,31 +127,7 @@ export const TitleBar = ({
         >
           <LuRefreshCw />
         </Button>
-        {/* Figma "Cambiar tema": the sun turns the light on, the moon turns it off (as on the site). */}
-        <Button
-          color='primary'
-          variant='outlined'
-          size='small'
-          forIcon
-          aria-label={themeLabel}
-          title={themeLabel}
-          aria-pressed={light}
-          onClick={() => void toggleTheme()}
-        >
-          {light ? <LuMoon /> : <LuSun />}
-        </Button>
-        <Button
-          variant={settingsOpen ? 'solid' : 'outlined'}
-          color={settingsOpen ? 'accent' : 'primary'}
-          size='small'
-          forIcon
-          aria-label='Configuración'
-          title='Configuración'
-          aria-pressed={settingsOpen}
-          onClick={onToggleSettings}
-        >
-          <LuSettings />
-        </Button>
+        <ThemeButton />
       </div>
     </header>
   );

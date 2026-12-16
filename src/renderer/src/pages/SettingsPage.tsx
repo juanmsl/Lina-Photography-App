@@ -22,8 +22,6 @@ type Props = {
   /** The same publish flow as the title bar's "Publicar". */
   onPublish: () => void;
   isPublishing: boolean;
-  /** "Volver a la biblioteca" in the settings menu; the link is hidden without it. */
-  onBack?: () => void;
   /** To count the photos with and without the watermark; optional. */
   library?: Library | null;
 };
@@ -123,7 +121,7 @@ const SECTION_IDS = SECTIONS.map(s => s.id);
  * process, which encrypts them with the Keychain; the form never shows them
  * back, only whether they are saved.
  */
-export const SettingsPage = ({ settings, onSaved, onLibrary, onPublish, isPublishing, onBack, library }: Props) => {
+export const SettingsPage = ({ settings, onSaved, onLibrary, onPublish, isPublishing, library }: Props) => {
   const methods = useForm<Required<SettingsInput>>({
     defaultValues: {
       cloudinaryUrl: '',
@@ -185,12 +183,7 @@ export const SettingsPage = ({ settings, onSaved, onLibrary, onPublish, isPublis
 
   return (
     <div className='flex min-w-0 flex-1'>
-      <SettingsNav
-        sections={SECTIONS}
-        active={active}
-        onSelect={go}
-        onBack={settings.sanity.projectId ? onBack : undefined}
-      />
+      <SettingsNav sections={SECTIONS} active={active} onSelect={go} />
       <FormProvider {...methods}>
         <form
           ref={scrollRef}
