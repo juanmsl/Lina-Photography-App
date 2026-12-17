@@ -463,6 +463,66 @@ textarea {
     text-align: right;
   }
 
+  /*
+   * Step 4 · Precio: Imprevistos and Margen (Figma "deslizador": 4 px track, gold up to the 14 px knob) and the
+   * small boxed values next to them (64 px, right-aligned).
+   */
+  .price-slider {
+    .field-content {
+      border: 0;
+      background: transparent;
+      padding: 0;
+    }
+
+    .polpo-input-slider {
+      grid-template-columns: 1fr;
+    }
+
+    .polpo-slider {
+      &::-webkit-slider-runnable-track {
+        height: 4px;
+        border-radius: 2px;
+        background: linear-gradient(
+          to right,
+          var(--color-gold) var(--fill, 50%),
+          var(--color-raised) var(--fill, 50%)
+        );
+      }
+
+      &::-webkit-slider-thumb {
+        width: 14px;
+        height: 14px;
+        margin-top: -5px;
+        background: var(--color-bone);
+      }
+
+      &:focus,
+      &:hover {
+        &::-webkit-slider-runnable-track {
+          background: linear-gradient(
+            to right,
+            var(--color-gold) var(--fill, 50%),
+            var(--color-raised) var(--fill, 50%)
+          );
+        }
+
+        &::-webkit-slider-thumb {
+          background: var(--color-bone);
+          box-shadow: 0 0 0 4px hsl(from var(--color-bone) h s l / 25%);
+        }
+      }
+    }
+  }
+
+  .price-box .form-field .field-content {
+    padding: 0.4375rem 0.625rem;
+    background: var(--color-ink);
+
+    input {
+      text-align: right;
+    }
+  }
+
   /* Tarifas' service name in the inspector: the 24 px Bricolage title, editable in place. */
   .rates-title .form-field {
     .field-content {

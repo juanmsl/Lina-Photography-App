@@ -90,6 +90,10 @@ export type Quote = {
   sentAt: string | null;
   acceptedAt: string | null;
   activity: Array<QuoteActivity>;
+  /** The wizard step a draft was left on (1 Servicio … 4 Precio), to open it there again. */
+  step?: number;
+  /** The furthest step reached: steps before it show as done in the wizard's sidebar. */
+  reached?: number;
 };
 
 /** A quote as the window gets it: its status with Vencido worked out. */
@@ -108,6 +112,64 @@ export const MARGIN_OPTIONS = [10, 15, 20, 25, 30, 35, 40, 50];
 export const DEPOSIT_OPTIONS = [30, 50, 100];
 export const ROUNDING_OPTIONS = [0, 50_000, 100_000, 500_000];
 export const VALIDITY_OPTIONS = [15, 30, 60];
+
+/** Step 4 · Precio's sliders: any whole percentage in these ranges (Tarifas only offers the options above). */
+export const CONTINGENCY_MAX = 30;
+export const MARGIN_MAX = 100;
+
+/** Step 2 · Cliente y evento. */
+export const SOURCE_OPTIONS = ['Instagram', 'Recomendación', 'linanieto.com', 'WhatsApp', 'Otro'];
+export const DELIVERY_OPTIONS = [2, 4, 6, 8, 12];
+/** "Momentos que se cubren" (only for weddings). */
+export const WEDDING_MOMENTS = [
+  'Preparativos',
+  'Ceremonia',
+  'Retratos de pareja',
+  'Recepción',
+  'Fiesta',
+  'Día después',
+];
+
+/** A quote made from "En blanco": no service template. */
+export const BLANK_SERVICE = { id: 'blank', name: 'Sin plantilla' };
+
+/** The wizard steps that exist so far (5 · PDF arrives in stage 4). */
+export const LAST_STEP = 4;
+
+/** Weddings speak of "la pareja" and "la boda", and have guests and moments. */
+export const isWedding = (quote: Pick<Quote, 'serviceId' | 'serviceName'>) =>
+  quote.serviceId === 'boda' || /\bboda\b/i.test(quote.serviceName);
+
+/** What a quote takes from its service (or from none, "En blanco"): a copy of the concepts and the defaults. */
+export const fromTemplate = (service: ServiceRates | null, defaults: ServiceDefaults) => ({
+  serviceId: service?.id ?? BLANK_SERVICE.id,
+  serviceName: service?.name ?? BLANK_SERVICE.name,
+  groups: (service?.groups ?? []).map(group => ({
+    ...group,
+    id: crypto.randomUUID(),
+    concepts: group.concepts.map(concept => ({ ...concept, id: crypto.randomUUID() })),
+  })),
+  pricing: pricingFromDefaults(service?.defaults ?? defaults),
+});
+
+export const emptyClient = (): QuoteClient => ({
+  people: [{ firstName: '', lastName: '' }],
+  email: '',
+  whatsapp: '',
+  source: '',
+});
+
+export const emptyEvent = (): QuoteEvent => ({
+  date: null,
+  place: '',
+  coverageHours: null,
+  guests: null,
+  deliveryWeeks: null,
+  moments: [],
+});
+
+/** Whether step 2 can be left: the client needs at least one name. */
+export const hasClientName = (client: QuoteClient) => client.people.some(person => person.firstName.trim());
 
 const DAY = 24 * 60 * 60 * 1000;
 

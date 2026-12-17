@@ -3,16 +3,27 @@ import { join } from 'node:path';
 
 import { app } from 'electron';
 
-import { DEFAULT_SERVICES } from '../shared/quote-templates';
+import { DEFAULT_SERVICE_DEFAULTS, DEFAULT_SERVICES } from '../shared/quote-templates';
 import {
+  BLANK_SERVICE,
+  CONTINGENCY_MAX,
   CONTINGENCY_OPTIONS,
   DEPOSIT_OPTIONS,
+  LAST_STEP,
+  MARGIN_MAX,
   MARGIN_OPTIONS,
   ROUNDING_OPTIONS,
   VALIDITY_OPTIONS,
+  emptyClient,
+  emptyEvent,
+  fromTemplate,
+  nextQuoteNumber,
   quoteView,
   type CostGroup,
   type Quote,
+  type QuoteClient,
+  type QuoteEvent,
+  type QuotePricing,
   type QuoteCounters,
   type QuoteView,
   type Rates,
@@ -158,4 +169,138 @@ export const saveRates = async (rates: Rates): Promise<Rates> => {
   await writeJson(ratesFile(), saved);
 
   return saved;
+};
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A whole number in a range, or null when empty. */
+const count = (value: unknown, max: number) =>
+  typeof value === 'number' && Number.isFinite(value) ? Math.min(Math.max(Math.round(value), 0), max) : null;
+
+const percent = (value: unknown, max: number, fallback: number) => count(value, max) ?? fallback;
+
+const cleanClient = (client: Partial<QuoteClient> | undefined): QuoteClient => {
+  const people = (Array.isArray(client?.people) ? client.people : [])
+    .slice(0, 6)
+    .map(person => ({ firstName: text(person?.firstName, 80), lastName: text(person?.lastName, 80) }));
+
+  return {
+    people: people.length ? people : emptyClient().people,
+    email: text(client?.email, 200),
+    whatsapp: text(client?.whatsapp, 40),
+    source: text(client?.source, 60),
+  };
+};
+
+const cleanEvent = (event: Partial<QuoteEvent> | undefined): QuoteEvent => ({
+  date: typeof event?.date === 'string' && DATE.test(event.date) ? event.date : null,
+  place: text(event?.place),
+  coverageHours: count(event?.coverageHours, 48),
+  guests: count(event?.guests, 5000),
+  deliveryWeeks: count(event?.deliveryWeeks, 52),
+  moments: (Array.isArray(event?.moments) ? event.moments : []).map(moment => text(moment, 60)).filter(Boolean),
+});
+
+const cleanPricing = (pricing: Partial<QuotePricing> | undefined): QuotePricing => ({
+  contingencyPct: percent(pricing?.contingencyPct, CONTINGENCY_MAX, 5),
+  marginPct: percent(pricing?.marginPct, MARGIN_MAX, 30),
+  depositPct: option(pricing?.depositPct, DEPOSIT_OPTIONS, 50),
+  roundingStep: option(pricing?.roundingStep, ROUNDING_OPTIONS, 100_000),
+  validityDays: option(pricing?.validityDays, VALIDITY_OPTIONS, 30),
+  discount: amount(pricing?.discount),
+  vat: pricing?.vat === true,
+});
+
+const step = (value: unknown, fallback: number) => count(value, LAST_STEP) || fallback;
+
+/**
+ * Starts a quote from a service's template, or blank (`serviceId` null, "En blanco"). It takes its number now
+ * (step 1's "Continuar"), from the counter of the current year, and is saved as a Borrador.
+ */
+export const createQuote = async (serviceId: string | null): Promise<QuoteView> => {
+  const { services } = await getRates();
+  const service = serviceId ? services.find(s => s.id === serviceId) : null;
+
+  if (serviceId && !service) throw new Error('Ese servicio ya no existe en Tarifas.');
+
+  const file = await readQuotesFile();
+  const now = new Date();
+  const { number, counters } = nextQuoteNumber(file.counters, now.getFullYear());
+  const at = now.toISOString();
+  const quote: Quote = {
+    id: crypto.randomUUID(),
+    number,
+    ...fromTemplate(service ?? null, DEFAULT_SERVICE_DEFAULTS),
+    client: emptyClient(),
+    event: emptyEvent(),
+    status: 'draft',
+    createdAt: at,
+    updatedAt: at,
+    sentAt: null,
+    acceptedAt: null,
+    activity: [{ at, text: service ? `Creado con la plantilla ${service.name}` : 'Creado en blanco' }],
+    step: 2,
+    reached: 2,
+  };
+
+  await writeJson(quotesFile(), { counters, quotes: [...file.quotes, quote] });
+
+  return quoteView(quote, now);
+};
+
+/**
+ * Saves a draft as the wizard edits it (every change, a moment later). Its number, status, dates and activity stay
+ * as stored; changing its service notes it in the activity. Only drafts can be edited so far.
+ */
+export const saveQuote = async (quote: Quote): Promise<QuoteView> => {
+  const file = await readQuotesFile();
+  const index = file.quotes.findIndex(q => q.id === quote?.id);
+
+  if (index < 0) throw new Error('Ese presupuesto ya no existe.');
+
+  const stored = file.quotes[index];
+
+  if (stored.status !== 'draft') throw new Error(`El ${stored.number} ya no es un borrador.`);
+
+  const at = new Date().toISOString();
+  const serviceId = text(quote.serviceId, 80) || BLANK_SERVICE.id;
+  const serviceName = text(quote.serviceName, 60) || BLANK_SERVICE.name;
+  const changedService = serviceId !== stored.serviceId;
+  const saved: Quote = {
+    ...stored,
+    serviceId,
+    serviceName,
+    client: cleanClient(quote.client),
+    event: cleanEvent(quote.event),
+    groups: cleanGroups(quote.groups),
+    pricing: cleanPricing(quote.pricing),
+    step: step(quote.step, stored.step ?? 1),
+    reached: Math.max(step(quote.reached, 1), step(quote.step, 1), stored.reached ?? 1),
+    updatedAt: at,
+    activity: changedService
+      ? [
+          ...stored.activity,
+          {
+            at,
+            text: serviceId === BLANK_SERVICE.id ? 'Cambió a en blanco' : `Cambió a la plantilla ${serviceName}`,
+          },
+        ]
+      : stored.activity,
+  };
+
+  await writeJson(quotesFile(), { ...file, quotes: file.quotes.map((q, i) => (i === index ? saved : q)) });
+
+  return quoteView(saved);
+};
+
+/** Deletes a draft ("Eliminar borrador"). Its number is not given out again. */
+export const deleteQuote = async (id: string) => {
+  const file = await readQuotesFile();
+  const stored = file.quotes.find(q => q.id === id);
+
+  if (!stored) return;
+
+  if (stored.status !== 'draft') throw new Error(`El ${stored.number} no es un borrador: no se puede eliminar.`);
+
+  await writeJson(quotesFile(), { ...file, quotes: file.quotes.filter(q => q.id !== id) });
 };

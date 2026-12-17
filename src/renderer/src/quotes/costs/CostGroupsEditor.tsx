@@ -165,13 +165,17 @@ type Props = {
   onChange: (groups: Array<CostGroup>) => void;
   /** Right of each rubro's title: how many concepts (Tarifas) or its subtotal (step 3 · Costos). */
   aside: 'count' | 'total';
+  /** The dashed "Agregar rubro" at the end (Tarifas). Step 3 · Costos has it in the inspector instead. */
+  addGroup?: boolean;
 };
+
+export const newGroup = (): CostGroup => ({ id: crypto.randomUUID(), name: 'Nuevo rubro', concepts: [] });
 
 /**
  * The rubros and their concepts, editable: rename, add, duplicate, reorder (drag the grip or use the menu) and
  * remove concepts and rubros. Used by Tarifas and, from stage 3, by the wizard's Costos.
  */
-export const CostGroupsEditor = ({ groups, onChange, aside }: Props) => {
+export const CostGroupsEditor = ({ groups, onChange, aside, addGroup = true }: Props) => {
   const dragged = useRef<{ group: number; concept: number } | null>(null);
 
   const setGroup = (index: number, group: CostGroup) => onChange(groups.map((g, i) => (i === index ? group : g)));
@@ -297,13 +301,15 @@ export const CostGroupsEditor = ({ groups, onChange, aside }: Props) => {
           </button>
         </section>
       ))}
-      <button
-        type='button'
-        onClick={() => onChange([...groups, { id: crypto.randomUUID(), name: 'Nuevo rubro', concepts: [] }])}
-        className='mt-5 flex items-center justify-center gap-2 rounded-md border border-dashed border-border py-2 t-label font-medium text-ash hover:border-ash hover:text-foreground'
-      >
-        <LuPlus className='size-4' /> Agregar rubro
-      </button>
+      {addGroup && (
+        <button
+          type='button'
+          onClick={() => onChange([...groups, newGroup()])}
+          className='mt-5 flex items-center justify-center gap-2 rounded-md border border-dashed border-border py-2 t-label font-medium text-ash hover:border-ash hover:text-foreground'
+        >
+          <LuPlus className='size-4' /> Agregar rubro
+        </button>
+      )}
     </div>
   );
 };

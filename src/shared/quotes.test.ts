@@ -1,11 +1,16 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { DEFAULT_SERVICES } from './quote-templates.ts';
+import { quoteTotals } from './quote-math.ts';
+import { DEFAULT_SERVICE_DEFAULTS, DEFAULT_SERVICES } from './quote-templates.ts';
 import {
+  BLANK_SERVICE,
   clientName,
   clientShortName,
   conceptCount,
+  fromTemplate,
+  hasClientName,
+  isWedding,
   formatQuoteNumber,
   nextQuoteNumber,
   quoteStatus,
@@ -80,4 +85,44 @@ test('the services Tarifas starts with', () => {
   assert.equal(conceptCount(DEFAULT_SERVICES[0].groups), 18);
   assert.equal(DEFAULT_SERVICES[0].groups.length, 6);
   assert.ok(DEFAULT_SERVICES.slice(1).every(s => s.groups.length === 0));
+});
+
+describe('a new quote from a template', () => {
+  const boda = DEFAULT_SERVICES[0];
+
+  test('copies the concepts with new ids and takes the defaults', () => {
+    const part = fromTemplate(boda, DEFAULT_SERVICE_DEFAULTS);
+
+    assert.equal(part.serviceId, 'boda');
+    assert.equal(conceptCount(part.groups), 18);
+    assert.notEqual(part.groups[0].id, boda.groups[0].id);
+    assert.notEqual(part.groups[0].concepts[0].id, boda.groups[0].concepts[0].id);
+    assert.equal(quoteTotals(part.groups, part.pricing).price, 12_900_000);
+    assert.equal(part.pricing.discount, 0);
+    assert.equal(part.pricing.vat, false);
+  });
+
+  test('changing the copy never touches the template', () => {
+    const part = fromTemplate(boda, DEFAULT_SERVICE_DEFAULTS);
+
+    part.groups[0].concepts[0].quantity = 99;
+    assert.equal(boda.groups[0].concepts[0].quantity, 10);
+  });
+
+  test('"En blanco" has no concepts and the default values', () => {
+    const part = fromTemplate(null, DEFAULT_SERVICE_DEFAULTS);
+
+    assert.equal(part.serviceId, BLANK_SERVICE.id);
+    assert.equal(part.serviceName, 'Sin plantilla');
+    assert.deepEqual(part.groups, []);
+    assert.equal(part.pricing.marginPct, 30);
+  });
+});
+
+test('weddings and client names', () => {
+  assert.ok(isWedding({ serviceId: 'boda', serviceName: 'Boda' }));
+  assert.ok(isWedding({ serviceId: 'boda-1a2b', serviceName: 'Boda (copia)' }));
+  assert.ok(!isWedding({ serviceId: 'retrato', serviceName: 'Retrato' }));
+  assert.ok(!hasClientName({ people: [{ firstName: '  ', lastName: 'Gómez' }], email: '', whatsapp: '', source: '' }));
+  assert.ok(hasClientName({ people: [{ firstName: 'Ana', lastName: '' }], email: '', whatsapp: '', source: '' }));
 });

@@ -1,5 +1,5 @@
 import { Button, Typography } from 'polpo/components';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LuPlus } from 'react-icons/lu';
 
 import { quoteTotals } from '../../../shared/quote-math';
@@ -12,9 +12,10 @@ import { QuoteInspector } from './QuoteInspector';
 import { QuoteList, type QuoteRow, type QuoteSort, type StatusFilter } from './QuoteList';
 import { QuotesSidebar, type QuotesPlace } from './QuotesSidebar';
 import { RatesPage } from './RatesPage';
+import { QuoteWizard } from './wizard/QuoteWizard';
 
 /** What the title bar needs to know: its search only works on the list. */
-export type QuotesMode = 'loading' | 'empty' | 'list' | 'rates';
+export type QuotesMode = 'loading' | 'empty' | 'list' | 'rates' | 'wizard';
 
 const STATUS_CRUMB: Record<StatusFilter, string> = {
   all: 'Todos',
@@ -39,7 +40,7 @@ const normalize = (text: string) =>
     .toLocaleLowerCase('es');
 
 /** Figma 02 · Presupuestos — primera vez. */
-const FirstTime = ({ onRates }: { onRates: () => void }) => (
+const FirstTime = ({ onRates, onNew }: { onRates: () => void; onNew: () => void }) => (
   <main className='flex min-w-0 flex-1 flex-col items-center justify-center px-8 pt-[1.625rem] pb-5'>
     <div className='flex flex-col items-center gap-3 text-center'>
       <div className='flex size-14 items-center justify-center rounded-[0.875rem] border border-border bg-raised text-gold'>
@@ -66,7 +67,7 @@ const FirstTime = ({ onRates }: { onRates: () => void }) => (
         <Button color='primary' variant='outlined' size='small' onClick={onRates}>
           Revisar mis tarifas
         </Button>
-        <Button color='accent' variant='solid' size='small' disabled>
+        <Button color='accent' variant='solid' size='small' onClick={onNew}>
           <LuPlus /> Crear el primer presupuesto
         </Button>
       </div>
@@ -80,13 +81,15 @@ type Props = {
   /** The title bar's search ("Buscar por cliente o número…"). */
   search: string;
   onMode: (mode: QuotesMode) => void;
+  /** Goes up by one on each "Nuevo presupuesto" or ⌘N: opens the wizard on a new quote. */
+  newRequest: number;
 };
 
 /**
  * Cotizar (the Cotizador, docs/cotizador.md): the list of quotes (01) or its first-time state (02), and Tarifas
  * (11). Quotes and rates live in quotes.json and rates.json on this computer (src/main/quotes.ts).
  */
-export const QuotesApp = ({ active, search, onMode }: Props) => {
+export const QuotesApp = ({ active, search, onMode, newRequest }: Props) => {
   const [quotes, setQuotes] = useState<Array<QuoteView> | null>(null);
   const [rates, setRates] = useState<Rates | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -100,6 +103,8 @@ export const QuotesApp = ({ active, search, onMode }: Props) => {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [pending, setPending] = useState<QuotesPlace | null>(null);
+  const [deleting, setDeleting] = useState<QuoteView | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -150,7 +155,10 @@ export const QuotesApp = ({ active, search, onMode }: Props) => {
 
   let mode: QuotesMode = 'loading';
 
-  if (quotes && rates) mode = place.kind === 'rates' ? 'rates' : quotes.length ? 'list' : 'empty';
+  if (quotes && rates) {
+    if (place.kind === 'list') mode = quotes.length ? 'list' : 'empty';
+    else mode = place.kind;
+  }
 
   useEffect(() => onMode(mode), [mode, onMode]);
 
@@ -170,6 +178,38 @@ export const QuotesApp = ({ active, search, onMode }: Props) => {
     }
 
     setPlace(next);
+  };
+
+  const newQuote = () => go({ kind: 'wizard', quoteId: null, key: Date.now() });
+
+  // "Nuevo presupuesto" in the title bar and ⌘N (App counts the requests).
+  const handled = useRef(newRequest);
+
+  useEffect(() => {
+    if (newRequest === handled.current) return;
+
+    handled.current = newRequest;
+    newQuote();
+  });
+
+  const exitWizard = (quoteId: string | null) => {
+    void load();
+
+    if (quoteId) setSelectedId(quoteId);
+
+    go({ kind: 'list', status: 'all', serviceId: null });
+  };
+
+  const removeDraft = async () => {
+    if (!deleting) return;
+
+    try {
+      await api.deleteQuote(deleting.id);
+      setDeleting(null);
+      await load();
+    } catch (error) {
+      setDeleteError((error as Error).message);
+    }
   };
 
   const leave = () => {
@@ -223,6 +263,16 @@ export const QuotesApp = ({ active, search, onMode }: Props) => {
     );
   } else if (mode === 'loading') {
     content = <main className='flex-1' />;
+  } else if (place.kind === 'wizard') {
+    content = (
+      <QuoteWizard
+        key={place.key}
+        services={services}
+        initial={quotes?.find(quote => quote.id === place.quoteId) ?? null}
+        onExit={exitWizard}
+        onRates={() => go({ kind: 'rates' })}
+      />
+    );
   } else if (place.kind === 'rates' && draft) {
     content = (
       <RatesPage
@@ -239,7 +289,7 @@ export const QuotesApp = ({ active, search, onMode }: Props) => {
       />
     );
   } else if (mode === 'empty') {
-    content = <FirstTime onRates={() => go({ kind: 'rates' })} />;
+    content = <FirstTime onRates={() => go({ kind: 'rates' })} onNew={newQuote} />;
   } else if (list) {
     const service = services.find(s => s.id === list.serviceId);
 
@@ -259,14 +309,21 @@ export const QuotesApp = ({ active, search, onMode }: Props) => {
           onSelect={setSelectedId}
           onRates={() => go({ kind: 'rates' })}
         />
-        <QuoteInspector quote={selected} />
+        <QuoteInspector
+          quote={selected}
+          onEdit={quote => go({ kind: 'wizard', quoteId: quote.id, key: Date.now() })}
+          onDelete={quote => {
+            setDeleteError(null);
+            setDeleting(quote);
+          }}
+        />
       </>
     );
   }
 
   return (
     <>
-      <QuotesSidebar rows={rows} services={draft ?? services} place={place} onPlace={go} />
+      {place.kind !== 'wizard' && <QuotesSidebar rows={rows} services={draft ?? services} place={place} onPlace={go} />}
       {content}
       <Dialog
         id='rates-unsaved'
@@ -290,6 +347,29 @@ export const QuotesApp = ({ active, search, onMode }: Props) => {
       >
         <p className='t-body text-ash'>
           Si sales sin guardar, Tarifas vuelve a como estaba. Los presupuestos que ya existen no cambian en ningún caso.
+        </p>
+      </Dialog>
+      <Dialog
+        id='quote-delete-draft'
+        title='¿Eliminar el borrador?'
+        voice={deleting ? `el ${deleting.number}` : undefined}
+        isOpen={deleting !== null}
+        onClose={() => setDeleting(null)}
+        error={deleteError}
+        actions={
+          <>
+            <Button color='primary' variant='text' size='small' onClick={() => setDeleting(null)}>
+              Cancelar
+            </Button>
+            <Button color='alert' variant='solid' size='small' onClick={() => void removeDraft()}>
+              Eliminar borrador
+            </Button>
+          </>
+        }
+      >
+        <p className='t-body text-ash'>
+          Se borra de este equipo y no se puede deshacer. Su número no se vuelve a usar: el próximo presupuesto sigue
+          con el siguiente.
         </p>
       </Dialog>
     </>

@@ -70,7 +70,12 @@ the content of https://linanieto.com, whose repo is `lina-nieto` (github.com/jua
   Tarifas) built 2026-12-16 on `feat/quotes-data` (see Decisions → Cotizador data). Checked over CDP in both themes
   with the seed quotes (`pnpm seed:quotes`, local file only): list, filters by status and service, search, sort,
   inspector, empty state, Tarifas (editing, the row menu, drag to reorder, the unsaved-changes dialog, duplicating
-  and deleting a service, saving) and the main-process refusal to delete a used service. Next: stage 3.
+  and deleting a service, saving) and the main-process refusal to delete a used service. Merged as #37. Stage 3 (the
+  wizard 03–06, drafts) built 2026-12-16 on `feat/quote-wizard` (see `docs/cotizador.md` → Built decisions (stage
+  3)). Checked over CDP in both themes: each step, creating a draft (number and counter), autosave to quotes.json,
+  leaving and "Seguir editando", going back through the steps, changing the service (confirmation, activity, client
+  kept), "En blanco"-style empty service, the price controls, and deleting a draft (counter kept). ⌘N itself was not
+  pressed (menu accelerators do not fire over CDP); the title-bar button runs the same path. Next: stage 4.
 - Open questions: what the site shows for a category
   without projects; whether 03 should also add photos at the start of a gallery; the Figma items with no backing
   yet (Strict transformations and API key rows in Verificación, "Las fotos nuevas llegan con marca", the Versiones
@@ -346,6 +351,9 @@ Electron + electron-vite, React 19, TypeScript, Polpo UI, Tailwind v4. Node 24 a
   template; client = list of people; the math in `src/shared/quote-math.ts` with `node --test` tests (`pnpm test`,
   also in CI). Polpo gotchas found: Button has no `ghost` variant; `Input`/`InputNumber` put `className` on the
   `<input>`, so wrap them to style the field; Menu needs `backdrop='transparent'` to avoid blurring the page.
+- Wizard (stage 3, 2026-12-16): drafts are created at step 1's "Continuar" and autosaved 500 ms after each change
+  (flushed on leaving); the save response never overwrites local state, so typing is not clobbered. `saveQuote`
+  only accepts drafts. Each step file exports its body and its inspector. Details in `docs/cotizador.md`.
 - Look: Cuarto oscuro and Cuarto claro, following macOS. Sizes in the UI use the `t-*` utilities, not `text-<size>`, because Polpo's `cn`
   drops `text-<size>` next to a text color. Buttons use `color='primary'` (bone): Polpo's default gray is invisible
   on this background. Destructive actions use the Figma Botón variant "Peligro": coral fill with ink text

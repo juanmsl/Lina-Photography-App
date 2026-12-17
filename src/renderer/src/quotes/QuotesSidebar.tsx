@@ -8,8 +8,14 @@ import { monthName } from './format';
 import type { QuoteRow, StatusFilter } from './QuoteList';
 import type { ServiceRates } from '../../../shared/quotes';
 
-/** What the Cotizador shows: the list (all, by status or by service) or Tarifas. */
-export type QuotesPlace = { kind: 'list'; status: StatusFilter; serviceId: string | null } | { kind: 'rates' };
+/**
+ * What the Cotizador shows: the list (all, by status or by service), Tarifas, or the wizard on a new quote
+ * (`quoteId` null) or a draft. `key` starts the wizard afresh on every "Nuevo presupuesto".
+ */
+export type QuotesPlace =
+  | { kind: 'list'; status: StatusFilter; serviceId: string | null }
+  | { kind: 'rates' }
+  | { kind: 'wizard'; quoteId: string | null; key: number };
 
 const STATUSES: Array<{ id: Exclude<StatusFilter, 'all'>; label: string }> = [
   { id: 'draft', label: 'Borradores' },

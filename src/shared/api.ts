@@ -4,7 +4,7 @@
  * (signed thumbnail URLs, check results, content).
  */
 
-import type { QuoteView, Rates } from './quotes';
+import type { Quote, QuoteView, Rates } from './quotes';
 
 /** Settings shown in Configuración. Secrets appear only as "saved or not" plus a masked hint. */
 export type SettingsView = {
@@ -51,8 +51,8 @@ export const GRID_CARD_WIDTH: Record<GridZoom, number> = { small: 128, medium: 1
 /** The two parts of the app in the rail, plus the global Ajustes. */
 export type AppPart = 'photos' | 'quotes' | 'settings';
 
-/** What the app menu asks the window to do (its shortcuts: ⌘1, ⌘2, ⌘, and ⌘+ / ⌘−). */
-export type MenuCommand = AppPart | 'zoomIn' | 'zoomOut';
+/** What the app menu asks the window to do (its shortcuts: ⌘1, ⌘2, ⌘,, ⌘N and ⌘+ / ⌘−). */
+export type MenuCommand = AppPart | 'zoomIn' | 'zoomOut' | 'newQuote';
 
 /** What Configuración sends to save. Empty secret fields keep the saved value. */
 export type SettingsInput = {
@@ -388,6 +388,12 @@ export type ReveladoApi = {
   getRates: () => Promise<Rates>;
   /** Saves Tarifas; existing quotes keep their values. Refuses to drop a service that quotes use. */
   saveRates: (rates: Rates) => Promise<Rates>;
+  /** Starts a draft from a service's template (null: "En blanco") and gives it its number. */
+  createQuote: (serviceId: string | null) => Promise<QuoteView>;
+  /** Saves a draft as the wizard edits it. */
+  saveQuote: (quote: Quote) => Promise<QuoteView>;
+  /** Deletes a draft; its number is never given out again. */
+  deleteQuote: (id: string) => Promise<void>;
 
   /** Subscribes to progress messages; returns the unsubscribe function. */
   onProgress: (listener: (progress: Progress) => void) => () => void;
@@ -440,6 +446,9 @@ export const CHANNELS = {
   getQuotes: 'quotes:get',
   getRates: 'rates:get',
   saveRates: 'rates:save',
+  createQuote: 'quotes:create',
+  saveQuote: 'quotes:save',
+  deleteQuote: 'quotes:delete',
   onProgress: 'progress',
   onUpdateStatus: 'update:changed',
   onMenuCommand: 'menu:command',
