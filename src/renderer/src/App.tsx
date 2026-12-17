@@ -203,6 +203,18 @@ export const App = () => {
     [lastApp],
   );
 
+  // A follow-up notification was clicked: Cotizar opens that quote.
+  const [openQuote, setOpenQuote] = useState<{ id: string; at: number } | null>(null);
+
+  useEffect(
+    () =>
+      api.onOpenQuote(id => {
+        select('quotes');
+        setOpenQuote({ id, at: Date.now() });
+      }),
+    [select],
+  );
+
   const startQuote = useCallback(() => {
     select('quotes');
     setNewQuote(count => count + 1);
@@ -395,7 +407,13 @@ export const App = () => {
             />
           )}
           <div className={cn('flex min-w-0 flex-1', part !== 'quotes' && 'hidden')}>
-            <QuotesApp active={part === 'quotes'} search={quoteSearch} onMode={setQuotesMode} newRequest={newQuote} />
+            <QuotesApp
+              active={part === 'quotes'}
+              search={quoteSearch}
+              onMode={setQuotesMode}
+              newRequest={newQuote}
+              openRequest={openQuote}
+            />
           </div>
         </div>
         <ProgressPanel />

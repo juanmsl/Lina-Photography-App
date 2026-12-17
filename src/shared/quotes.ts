@@ -106,6 +106,51 @@ export const DEFAULT_PDF_OPTIONS: PdfOptions = {
   fileName: '',
 };
 
+/** How a quote's proposal last left: saved as a file, sent by email or opened in WhatsApp. */
+export type SentVia = 'download' | 'email' | 'whatsapp';
+
+/**
+ * 12 · Datos del PDF: Lina's details in every PDF and the defaults of new quotes. Kept in settings.json; the Resend
+ * key that sends the emails is a secret and lives apart (only whether it is saved reaches the window).
+ */
+export type StudioSettings = {
+  /** "Nombre en el PDF": the signature. */
+  name: string;
+  /** Her email: in the PDF's footer, Reply-To of the emails and their hidden copy. */
+  email: string;
+  whatsapp: string;
+  instagram: string;
+  /** Tema por defecto of new quotes. */
+  theme: PdfOptions['theme'];
+  /** Where PDFs are saved: the save dialog opens there, and sent PDFs are saved there. Empty: the default folder. */
+  folder: string;
+  /** "Mensaje de WhatsApp": WhatsApp opens with the message written. */
+  whatsappMessage: boolean;
+};
+
+export const DEFAULT_STUDIO: StudioSettings = {
+  name: 'Lina María Nieto Gómez',
+  email: 'contacto@linanieto.com',
+  whatsapp: '',
+  instagram: '@lix_marie',
+  theme: 'light',
+  folder: '',
+  whatsappMessage: true,
+};
+
+/** What 12 · Datos del PDF shows: the settings, where PDFs go, the numbering and whether emails can be sent. */
+export type StudioView = StudioSettings & {
+  /** The folder actually used (the default one when `folder` is empty). */
+  folderPath: string;
+  /** This year and the next number (`2026`, 15 → 2026-015). */
+  year: number;
+  nextNumber: number;
+  /** The lowest the next number can be (the last one used plus one). */
+  minNumber: number;
+  /** A Resend key is saved. */
+  emailConnected: boolean;
+};
+
 /** A payment the client made ("Registrar un pago"). */
 export type QuotePayment = { id: string; amount: number; /** `YYYY-MM-DD`. */ date: string; note: string };
 
@@ -134,6 +179,14 @@ export type Quote = {
   /** Where its PDF was last saved, to open the folder. */
   pdfPath: string | null;
   payments: Array<QuotePayment>;
+  /** How it was last sent (09 and the activity). */
+  sentVia: SentVia | null;
+  /** Where the email went or the WhatsApp number, for 09. */
+  sentTo: string;
+  /** "Recordarme hacer seguimiento": the day (`YYYY-MM-DD`) to remind Lina if it is still Enviado; null: off. */
+  followUp: string | null;
+  /** The reminder was shown. */
+  followUpDone: boolean;
   /** The wizard step a draft was left on (1 Servicio … 5 PDF), to open it there again. */
   step?: number;
   /** The furthest step reached: steps before it show as done in the wizard's sidebar. */
@@ -206,7 +259,23 @@ export const withQuoteDefaults = (quote: Quote): Quote => ({
   pdf: { ...DEFAULT_PDF_OPTIONS, ...quote.pdf },
   pdfPath: typeof quote.pdfPath === 'string' ? quote.pdfPath : null,
   payments: Array.isArray(quote.payments) ? quote.payments : [],
+  sentVia: quote.sentVia ?? null,
+  sentTo: typeof quote.sentTo === 'string' ? quote.sentTo : '',
+  followUp: typeof quote.followUp === 'string' ? quote.followUp : null,
+  followUpDone: quote.followUpDone === true,
 });
+
+/** Days between sending a proposal and the follow-up reminder. */
+export const FOLLOW_UP_DAYS = 7;
+
+/** `YYYY-MM-DD` of a moment plus some days, in this computer's time zone. */
+export const dayAfter = (iso: string, days: number) => {
+  const date = new Date(iso);
+
+  date.setDate(date.getDate() + days);
+
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+};
 
 export const emptyClient = (): QuoteClient => ({
   people: [{ firstName: '', lastName: '' }],

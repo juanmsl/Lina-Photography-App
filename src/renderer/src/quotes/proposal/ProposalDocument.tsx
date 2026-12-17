@@ -9,10 +9,11 @@ import {
   proposalSections,
   proposalSigner,
   proposalSubtitle,
+  studioFooter,
 } from '../../../../shared/proposal';
 import { formatMoney } from '../../../../shared/quote-math';
 
-import type { Quote } from '../../../../shared/quotes';
+import type { Quote, StudioSettings } from '../../../../shared/quotes';
 
 /** "$ 6.450.000" never breaks after the sign. */
 const keep = (text: string) => text.replaceAll('$ ', '$\u00a0');
@@ -38,7 +39,10 @@ export type ProposalQuote = Pick<
  * shows costs, contingency or margin. Its colours come from `.proposal-light` / `.proposal-dark` (index.css), not
  * from the app's theme.
  */
-export const ProposalDocument = ({ quote }: { quote: ProposalQuote }) => {
+/** Lina's details from 12 · Datos del PDF. */
+export type ProposalStudio = Pick<StudioSettings, 'name' | 'email' | 'whatsapp' | 'instagram'>;
+
+export const ProposalDocument = ({ quote, studio }: { quote: ProposalQuote; studio: ProposalStudio }) => {
   const { pdf } = quote;
   const facts = proposalFacts(quote);
   const sections = proposalSections(quote, pdf.itemPrices);
@@ -121,15 +125,13 @@ export const ProposalDocument = ({ quote }: { quote: ProposalQuote }) => {
             <span className='proposal-muted'>{signer.caption}</span>
           </div>
           <div>
-            <span>{STUDIO.signer}</span>
+            <span>{studio.name}</span>
             <span className='proposal-muted'>{STUDIO.role}</span>
           </div>
         </section>
       )}
       <footer className={cn('proposal-footer proposal-muted', !pdf.signature && 'proposal-footer-alone')}>
-        <span>
-          {STUDIO.web} · {STUDIO.email} · {STUDIO.instagram}
-        </span>
+        <span>{studioFooter(studio)}</span>
         <span>{STUDIO.place}</span>
       </footer>
     </article>

@@ -324,6 +324,10 @@ const quotes: Array<Quote> = SEEDS.map(seed => {
     pdf: { ...DEFAULT_PDF_OPTIONS },
     pdfPath: null,
     payments: [],
+    sentVia: seed.sent ? ('download' as const) : null,
+    sentTo: '',
+    followUp: null,
+    followUpDone: false,
   };
 });
 

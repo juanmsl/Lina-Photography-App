@@ -17,7 +17,7 @@ const cleanError = (error: unknown) =>
 export const api = Object.fromEntries(
   Object.entries(window.revelado).map(([name, call]) => [
     name,
-    ['onProgress', 'onUpdateStatus', 'onMenuCommand'].includes(name)
+    ['onProgress', 'onUpdateStatus', 'onMenuCommand', 'onOpenQuote', 'onQuotesChanged'].includes(name)
       ? call
       : (...args: Array<unknown>) =>
           (call as (...a: Array<unknown>) => Promise<unknown>)(...args).catch((error: unknown) => {

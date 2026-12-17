@@ -80,7 +80,13 @@ the content of https://linanieto.com, whose repo is `lina-nieto` (github.com/jua
   `docs/cotizador.md` → Built decisions (stage 4)). Checked in both themes over CDP, plus computer use for the
   native save dialog (its Guardar only works with the app in front): saving a real PDF (one page, 596 × 740 pt),
   09, 10, a payment, Marcar aceptado and Volver a enviado, Editar (back to draft), Duplicar, Tarifas' PDF texts and
-  the dark PDF theme. Next: stage 5.
+  the dark PDF theme. Merged as #39. Stage 5 (08 email with Resend, WhatsApp, 09 · Propuesta enviada, 12 · Datos del
+  PDF, follow-up reminders, deleting a payment) built 2026-12-16 on `feat/quote-sending` (see `docs/cotizador.md` →
+  Built decisions (stage 5)). Checked over CDP in both themes: 12 (editing, saving, numbering forward only, the
+  Conectar dialog with a bad key and with a fake `re_` key stored encrypted, then Desconectar), 08 connected and not
+  (no email sent), 09 after an email (state written by hand in quotes.json), its reminder switch, 10 (Reenviar,
+  reminder menu, deleting a payment) and a reminder firing at start. Not tried, on purpose (Juan tests them): a
+  real email and opening WhatsApp; also not tried: clicking the notification.
 - Open questions: what the site shows for a category
   without projects; whether 03 should also add photos at the start of a gallery; the Figma items with no backing
   yet (Strict transformations and API key rows in Verificación, "Las fotos nuevas llegan con marca", the Versiones
@@ -333,8 +339,8 @@ Electron + electron-vite, React 19, TypeScript, Polpo UI, Tailwind v4. Node 24 a
       primer presupuesto" and the sidebar items are disabled (Polpo's disabled look, like the rest of the app).
   - The gear leaves the title bar of every screen (Revelado and Cotizador); "Cambiar tema" is now the last control
     there. 04 · Configuración opens from the rail's "Ajustes" (active there) and is global. Its "Volver a la
-    biblioteca" is gone (Juan, 2026-12-16), although the Figma frame still shows it. Open: add the Cotizador's
-    "Datos del PDF" to it (stage 5).
+    biblioteca" is gone (Juan, 2026-12-16), although the Figma frame still shows it. The Cotizador's "Datos del PDF"
+    stayed in the Cotizador's sidebar (stage 5).
   - Grid: the rail takes 60 px, so the photo cards shrink to keep 4 columns in 714 px: 162 px wide, thumbnail 190 px
     tall (same proportion as before, 171 × 200), 16 px between columns and 18 px between rows. Applies to every grid
     (01, 03, 05, 06); the component "Tarjeta de foto" in Recursos was not resized, only the instances.
@@ -359,6 +365,12 @@ Electron + electron-vite, React 19, TypeScript, Polpo UI, Tailwind v4. Node 24 a
 - Wizard (stage 3, 2026-12-16): drafts are created at step 1's "Continuar" and autosaved 500 ms after each change
   (flushed on leaving); the save response never overwrites local state, so typing is not clobbered. `saveQuote`
   only accepts drafts. Each step file exports its body and its inspector. Details in `docs/cotizador.md`.
+- Sending (stage 5, 2026-12-16): email through Resend from contacto@linanieto.com with a key pasted in 12 (secret
+  `resendApiKey`, safeStorage, never back to the window); Reply-To and BCC to Lina's email. WhatsApp via `wa.me` plus
+  the PDF shown in Finder; it counts as sent. Sending saves the PDF without asking in the folder of 12. Reminders are
+  Electron notifications from the main process (start, every 15 min, wake), once per quote. 12 · Datos del PDF lives
+  in the Cotizador's sidebar (settings.json `studio`), not in Ajustes; validity stays in Tarifas. Polpo's Switch
+  needs `index.css` for `color='accent'`.
 - Proposal PDF (stage 4, 2026-12-16): one page, A4 width, height of the content, made with `printToPDF` from a hidden
   window that loads the renderer with `?proposal=<id>`; always asks where to save (Juan). Shared code imported at
   runtime by tests uses `.ts` extensions (`proposal.ts`). Screenshots of the dev window over CDP while it is in the

@@ -117,7 +117,7 @@ values are examples, not Lina's rates:** she has to set the real ones. The other
 - **PDF:** rendered in the main process with Electron's `webContents.printToPDF` from a hidden window that loads a
   print page of the renderer (same React, fonts bundled), A4, no new dependencies. Both themes come from the same
   CSS variables.
-- **Email:** send through Resend from `contacto@linanieto.com` (the same domain the site's quote form uses) with the
+- **Email (built in stage 5):** send through Resend from `contacto@linanieto.com` (the same domain the site's quote form uses) with the
   PDF attached. Needs a new secret in Ajustes (Resend API key), kept like the others (`safeStorage`) and never sent
   to the window. Alternative without a secret: open the Mail app with a `mailto:` draft and reveal the PDF in Finder
   (mailto cannot attach files).
@@ -148,7 +148,8 @@ open questions asked first.
    document (`quotes/proposal/`), saving it with a native dialog (`src/main/proposal-pdf.ts`), Enviado, 09 · PDF
    listo, 10 · detalle (Marcar aceptado, Editar, Duplicar, payments, activity) and the PDF texts in Tarifas. See
    Built decisions (stage 4) below.
-5. Sending (08 email, WhatsApp), 12 · Datos del PDF and the reminders.
+5. **Built (2026-12-16, `feat/quote-sending`).** 08 · Enviar por correo (Resend), WhatsApp, 09 · Propuesta enviada,
+   12 · Datos del PDF, the follow-up reminders and deleting a payment. See Built decisions (stage 5) below.
 
 ## Built decisions (stage 2, Juan, 2026-12-16)
 
@@ -237,14 +238,54 @@ open questions asked first.
 - **Testing note:** the save dialog only accepts Guardar with the app in front; it was tried with computer use.
   Screenshots of a background window can catch CSS transitions halfway.
 
+## Built decisions (stage 5, Juan, 2026-12-16)
+
+- **Email (08):** sent with Resend from `Lina Nieto <contacto@linanieto.com>` (the domain the site's quote form
+  already uses), the PDF attached, Reply-To and a hidden copy (BCC) to the email of 12 · Tus datos. The key is a new
+  secret (`resendApiKey` in secrets.json, `safeStorage`): pasted in 12 → Envío → "Conectar" (Polpo `InputPassword`,
+  must start with `re_`), never sent back to the window, which only learns "Conectado"; "Conectado" opens
+  "Desconectar". Better a key made only for Revelado, limited to sending from linanieto.com. Without a key,
+  08 still opens and offers "Ir a Datos del PDF". Para, Asunto and Mensaje are written from the quote and editable:
+  subject "Propuesta para su boda · Lina Nieto" ("tu sesión de retrato", "su sesión de moda"…), message as in Figma,
+  plural or singular by the number of people, with the event day and the first name of "Nombre en el PDF". The
+  dialog reads 12 again each time it opens.
+- **The PDF when sending:** email and WhatsApp print it again and save it, without asking, in the folder of 12
+  (replacing one of the same name); "Descargar PDF" still asks where (stage 4).
+- **WhatsApp:** saves the PDF, opens `wa.me/<number>?text=<message>` (the same message as the email; 10-digit numbers
+  starting with 3 get Colombia's 57; no number opens WhatsApp to choose the chat) and shows the PDF in Finder to
+  attach it by hand. It counts as sent: a draft becomes Enviado, with "Enviado por WhatsApp a <número>" in the
+  activity, and 09 shows. With "Mensaje de WhatsApp" off in 12, WhatsApp opens without text.
+- **09:** "Propuesta enviada / a Ana & Luis" after email or WhatsApp, with "Enviada a"; "PDF listo / para …" after a
+  download (stage 4). The quote stores how it last left (`sentVia`, `sentTo`). Card 520 px as in Figma.
+- **Reenviar (10):** opens 08 again; sending again adds "Reenviado por correo a …" and keeps the first `sentAt`. 10
+  also has WhatsApp next to Reenviar.
+- **Reminders:** sending or downloading a draft sets `followUp` to 7 days later (`FOLLOW_UP_DAYS`), on by default.
+  09's switch "Recordarme hacer seguimiento el 23 dic si no han respondido" turns it off or on; turned on again after
+  that day passed, it is for tomorrow. In 10 it shows as a coming "Hacer seguimiento · 23 dic" whose ··· removes it,
+  and "Recordarme hacer seguimiento" next to Actividad turns it back on. The main process (`src/main/reminders.ts`)
+  looks at start, every 15 minutes and on wake: a quote still Enviado whose day has come gets a macOS notification
+  ("Hacer seguimiento · Ana & Luis"), "Recordatorio de seguimiento" in its activity and is never reminded again; a
+  click on the notification opens it in 10. Only while the app is open; a day passed while closed shows at the
+  next start. Back to Borrador clears it.
+- **12 · Datos del PDF** (sidebar → Negocio, not Ajustes; settings.json `studio`): Nombre en el PDF (the signature),
+  Correo, WhatsApp and Instagram (the PDF footer is now web · correo · WhatsApp · Instagram, skipping what is empty;
+  web, "Fotografía", "Fotógrafa" and the place line stay fixed), Tema por defecto (new quotes), Numeración
+  (`2026-### · sigue el 015`: only the next number of this year can change, and only forward; skipped numbers are
+  never given out), Carpeta de guardado (native folder picker; default `~/Documents/Lina Nieto/Propuestas`), Envío
+  (the Resend connection and "Mensaje de WhatsApp"). Figma's "Validez por defecto" was left out: validity stays per
+  service in Tarifas. Changes are a draft until "Guardar cambios" (with Descartar; leaving asks). "Así se ve" shows
+  the latest quote with the edited data, or a Boda example. Every PDF uses the current data, old ones re-downloaded
+  too.
+- **Deleting a payment:** each payment is listed under Dinero → Pagos with a ··· "Borrar pago…", confirmed in a
+  dialog; the activity notes "Pago de $ … borrado". Payments are still kept when a quote goes back to Borrador.
+- **Switch:** Polpo's Switch has no accent colour; `index.css` makes `color='accent'` gold when on, which also fixes
+  07's switches.
+- **Not tried (Juan tests them):** a real email through Resend and opening WhatsApp. The notification click was not
+  tried either (the reminder itself was: it fired at start and was noted in the activity).
+
 ## Open questions
 
-- Payments recorded on a quote that goes back to Borrador are kept; there is no way to delete a payment yet.
-
-- Email: Resend with an API key, or `mailto:` without one.
 - The real rates and the concepts of the other services (Lina).
-- Should 04 · Configuración (now global) also hold the Cotizador's "Datos del PDF"? (Stage 5. Its "Volver a la
-  biblioteca" is already gone.)
 - A backup "Exportar" in Ajustes is mentioned under Storage but is in no stage yet.
 - The PDF has no logo yet: the LN monogram lives in the portfolio's Figma file.
 - Quotes on more than one Mac (today everything is local).

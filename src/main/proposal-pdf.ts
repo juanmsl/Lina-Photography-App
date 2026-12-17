@@ -1,21 +1,35 @@
-import { access, mkdir, writeFile } from 'node:fs/promises';
+import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 import { BrowserWindow, app, dialog, shell } from 'electron';
 
-import { pdfFileName } from '../shared/proposal';
+import { STUDIO, pdfFileName, proposalMessage, whatsappNumber } from '../shared/proposal';
 
-import { getQuote, markPdfSaved } from './quotes';
+import { getQuote, markProposalSent } from './quotes';
+import { readSecrets, readStudio } from './settings';
 
-import type { SavedPdf } from '../shared/api';
+import type { EmailDraft, PreparedPdf, SavedPdf } from '../shared/api';
 
 /** The document is laid out 1240 px wide (Figma's frame), and printed one page wide as A4 (8.27 in). */
 const DOCUMENT_WIDTH = 1240;
 const A4_WIDTH_INCHES = 8.27;
 const SCALE = (A4_WIDTH_INCHES * 96) / DOCUMENT_WIDTH;
 
-/** Where the save dialog opens the first time: ~/Documents/Lina Nieto/Propuestas. */
-const defaultFolder = () => join(app.getPath('documents'), 'Lina Nieto', 'Propuestas');
+/** Where PDFs go unless 12 · Datos del PDF says otherwise: ~/Documents/Lina Nieto/Propuestas. */
+export const defaultFolder = () => join(app.getPath('documents'), 'Lina Nieto', 'Propuestas');
+
+/** The folder of 12 · Datos del PDF (created if missing), or Documents if it cannot be made. */
+const pdfFolder = async (preferred?: string) => {
+  const folder = preferred || (await readStudio()).folder || defaultFolder();
+
+  try {
+    await mkdir(folder, { recursive: true });
+
+    return folder;
+  } catch {
+    return app.getPath('documents');
+  }
+};
 
 const wait = (ms: number) =>
   new Promise(resolve => {
@@ -87,13 +101,7 @@ const renderQuotePdf = async (id: string): Promise<Buffer> => {
  */
 export const saveQuotePdf = async (parent: BrowserWindow, id: string): Promise<SavedPdf | null> => {
   const quote = await getQuote(id);
-  let folder = quote.pdfPath ? dirname(quote.pdfPath) : defaultFolder();
-
-  try {
-    await mkdir(folder, { recursive: true });
-  } catch {
-    folder = app.getPath('documents');
-  }
+  const folder = await pdfFolder(quote.pdfPath ? dirname(quote.pdfPath) : undefined);
 
   const { canceled, filePath } = await dialog.showSaveDialog(parent, {
     title: 'Guardar el PDF',
@@ -109,7 +117,105 @@ export const saveQuotePdf = async (parent: BrowserWindow, id: string): Promise<S
 
   await writeFile(filePath, data);
 
-  return { quote: await markPdfSaved(id, filePath), path: filePath, size: data.length };
+  return { quote: await markProposalSent(id, filePath, 'download'), path: filePath, size: data.length };
+};
+
+/**
+ * The PDF to send (08 and WhatsApp): printed and saved in the folder of 12 · Datos del PDF without asking (sending
+ * is the action), replacing an earlier one of the same name.
+ */
+export const prepareQuotePdf = async (id: string): Promise<PreparedPdf> => {
+  const quote = await getQuote(id);
+  const path = join(await pdfFolder(), pdfFileName(quote));
+  const data = await renderQuotePdf(id);
+
+  await writeFile(path, data);
+
+  return { path, size: data.length, fileName: pdfFileName(quote) };
+};
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** One line, for headers. */
+const oneLine = (value: string) => value.replace(/[\r\n]+/g, ' ').trim();
+
+/**
+ * "Enviar propuesta" (08): emails the PDF from contacto@linanieto.com with Resend (the key saved in 12 · Envío),
+ * Reply-To and a hidden copy to Lina's email. The PDF is printed again so it is what the quote says now.
+ */
+export const emailQuote = async (id: string, draft: EmailDraft): Promise<SavedPdf> => {
+  const to = oneLine(draft?.to ?? '');
+  const subject = oneLine(draft?.subject ?? '').slice(0, 200);
+  const message = (draft?.message ?? '').trim().slice(0, 5000);
+
+  if (!EMAIL.test(to)) throw new Error('Revisa el correo del cliente: no parece válido.');
+
+  if (!subject) throw new Error('Escribe el asunto.');
+
+  const { resendApiKey } = await readSecrets();
+
+  if (!resendApiKey) throw new Error('Conecta el envío en Datos del PDF para mandar correos.');
+
+  const studio = await readStudio();
+  const pdf = await prepareQuotePdf(id);
+  const copy = EMAIL.test(studio.email) && studio.email !== to ? studio.email : null;
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${resendApiKey}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      from: STUDIO.from,
+      to: [to],
+      subject,
+      text: message,
+      ...(copy ? { reply_to: copy, bcc: [copy] } : {}),
+      attachments: [{ filename: pdf.fileName, content: (await readFile(pdf.path)).toString('base64') }],
+    }),
+  });
+
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as { message?: string } | null;
+
+    throw new Error(
+      response.status === 401 || response.status === 403
+        ? 'Resend no aceptó la clave: revisa la conexión en Datos del PDF.'
+        : `Resend no envió el correo${body?.message ? `: ${body.message}` : '.'}`,
+    );
+  }
+
+  return { quote: await markProposalSent(id, pdf.path, 'email', to), path: pdf.path, size: pdf.size };
+};
+
+/**
+ * "WhatsApp": saves the PDF, opens WhatsApp on the client's number with the message written (unless 12 turns it
+ * off) and shows the PDF in Finder to attach it by hand: WhatsApp cannot take a file from a link.
+ */
+export const whatsappQuote = async (id: string): Promise<SavedPdf> => {
+  const quote = await getQuote(id);
+  const studio = await readStudio();
+  const pdf = await prepareQuotePdf(id);
+  const number = whatsappNumber(quote.client.whatsapp);
+  const text = studio.whatsappMessage ? `?text=${encodeURIComponent(proposalMessage(quote, studio))}` : '';
+
+  await shell.openExternal(`https://wa.me/${number}${text}`);
+  shell.showItemInFolder(pdf.path);
+
+  return {
+    quote: await markProposalSent(id, pdf.path, 'whatsapp', quote.client.whatsapp.trim()),
+    path: pdf.path,
+    size: pdf.size,
+  };
+};
+
+/** "Carpeta de guardado" in 12: a native folder picker. Null when cancelled. */
+export const chooseFolder = async (parent: BrowserWindow): Promise<string | null> => {
+  const { canceled, filePaths } = await dialog.showOpenDialog(parent, {
+    title: 'Carpeta de los PDF',
+    buttonLabel: 'Elegir',
+    defaultPath: await pdfFolder(),
+    properties: ['openDirectory', 'createDirectory'],
+  });
+
+  return canceled ? null : (filePaths[0] ?? null);
 };
 
 /** "Abrir la carpeta": shows the quote's last saved PDF in Finder. */

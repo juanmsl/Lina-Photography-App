@@ -5,6 +5,7 @@ import { BrowserWindow, app, clipboard, ipcMain, nativeTheme, shell } from 'elec
 import {
   CHANNELS,
   type EditTarget,
+  type EmailDraft,
   type InboxPatch,
   type NewCategory,
   type NewProject,
@@ -31,11 +32,12 @@ import {
 } from './inbox';
 import { edit, loadLibrary } from './library';
 import { setAppMenu } from './menu';
-import { revealQuotePdf, saveQuotePdf } from './proposal-pdf';
+import { chooseFolder, emailQuote, revealQuotePdf, saveQuotePdf, whatsappQuote } from './proposal-pdf';
 import { getVersions, publish, regenerate, regenerateAll } from './publish';
 import {
   addPayment,
   createQuote,
+  deletePayment,
   deleteQuote,
   duplicateQuote,
   getQuotes,
@@ -43,14 +45,17 @@ import {
   reopenQuote,
   saveQuote,
   saveRates,
+  setFollowUp,
   setQuoteAccepted,
 } from './quotes';
+import { startReminders } from './reminders';
 import { checkSanity } from './sanity';
 import { forgetCloudinary, saveSettings, setGridZoom, settingsView } from './settings';
+import { connectEmail, disconnectEmail, saveStudioView, studioView } from './studio';
 import { checkForUpdates, installUpdate, openRelease, setAutoUpdate, startUpdater, updateStatus } from './updater';
 import { watermarkTileSvg } from './watermark';
 
-import type { Quote, QuotePayment, Rates } from '../shared/quotes';
+import type { Quote, QuotePayment, Rates, StudioSettings } from '../shared/quotes';
 
 /** The window's own background (Cuarto oscuro's or Cuarto claro's ink), so it never flashes the other one while loading. */
 const background = () => (nativeTheme.shouldUseDarkColors ? '#0a0a0b' : '#f2efea');
@@ -179,6 +184,15 @@ const registerIpc = () => {
   handle(CHANNELS.reopenQuote, (id: string) => reopenQuote(id));
   handle(CHANNELS.duplicateQuote, (id: string) => duplicateQuote(id));
   handle(CHANNELS.addPayment, (id: string, payment: Omit<QuotePayment, 'id'>) => addPayment(id, payment));
+  handle(CHANNELS.deletePayment, (id: string, paymentId: string) => deletePayment(id, paymentId));
+  handle(CHANNELS.emailQuote, (id: string, draft: EmailDraft) => emailQuote(id, draft));
+  handle(CHANNELS.whatsappQuote, (id: string) => whatsappQuote(id));
+  handle(CHANNELS.setFollowUp, (id: string, on: boolean) => setFollowUp(id, on === true));
+  handle(CHANNELS.getStudio, studioView);
+  handle(CHANNELS.saveStudio, (studio: StudioSettings & { nextNumber?: number }) => saveStudioView(studio));
+  handle(CHANNELS.chooseStudioFolder, () => chooseFolder(window()));
+  handle(CHANNELS.connectEmail, (key: string) => connectEmail(key));
+  handle(CHANNELS.disconnectEmail, disconnectEmail);
 
   handle(CHANNELS.getUpdateStatus, updateStatus);
   handle(CHANNELS.checkForUpdates, () => checkForUpdates(true));
@@ -204,6 +218,18 @@ void app.whenReady().then(() => {
   registerIpc();
   setAppMenu(() => mainWindow);
   createWindow();
+  startReminders(
+    id => {
+      const win = window();
+
+      if (win.isMinimized()) win.restore();
+
+      win.show();
+      win.focus();
+      win.webContents.send(CHANNELS.onOpenQuote, id);
+    },
+    () => mainWindow?.webContents.send(CHANNELS.onQuotesChanged, Date.now()),
+  );
   void startUpdater(status => mainWindow?.webContents.send(CHANNELS.onUpdateStatus, status));
 });
 

@@ -15,6 +15,7 @@ import type { ServiceRates } from '../../../shared/quotes';
 export type QuotesPlace =
   | { kind: 'list'; status: StatusFilter; serviceId: string | null }
   | { kind: 'rates' }
+  | { kind: 'studio' }
   | { kind: 'wizard'; quoteId: string | null; key: number }
   /** 09: the PDF was just saved. */
   | { kind: 'sent'; quoteId: string; path: string; size: number }
@@ -103,8 +104,8 @@ type Props = {
 };
 
 /**
- * The Cotizador's sidebar (Figma 01): PRESUPUESTOS by status, POR SERVICIO, NEGOCIO and the month's card. Datos
- * del PDF arrives in stage 5.
+ * The Cotizador's sidebar (Figma 01): PRESUPUESTOS by status, POR SERVICIO, NEGOCIO (Tarifas, Datos del PDF) and the month's
+ * card.
  */
 export const QuotesSidebar = ({ rows, services, place, onPlace }: Props) => {
   const list = place.kind === 'list' ? place : null;
@@ -150,7 +151,7 @@ export const QuotesSidebar = ({ rows, services, place, onPlace }: Props) => {
         active={place.kind === 'rates'}
         onClick={() => onPlace({ kind: 'rates' })}
       />
-      <NavItem label='Datos del PDF' disabled />
+      <NavItem label='Datos del PDF' active={place.kind === 'studio'} onClick={() => onPlace({ kind: 'studio' })} />
       <div className='min-h-4 flex-1' />
       {rows.length > 0 && <MonthCard rows={rows} />}
     </nav>

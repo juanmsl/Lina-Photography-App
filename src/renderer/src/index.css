@@ -200,6 +200,12 @@ textarea {
   -webkit-app-region: no-drag;
 }
 
+/* Polpo's Switch has no accent colour of its own: on, it is gold (Figma "Interruptor", Encendido = Sí). */
+.polpo-switch-container.color-accent:has(.is-checked) {
+  --color: var(--color-accent);
+  --color-contrast: var(--color-ink);
+}
+
 /* Section labels: Geist Mono, small caps-like tracking */
 .eyebrow {
   font-family: var(--font-code);

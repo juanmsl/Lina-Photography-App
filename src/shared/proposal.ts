@@ -4,20 +4,84 @@
  * contingency or margin: only what is included, the price, the payments and the conditions.
  */
 import { formatMoney, quoteTotals, subtotal } from './quote-math.ts';
-import { clientName, clientShortName, isWedding, type Quote } from './quotes.ts';
+import { BLANK_SERVICE, clientName, clientShortName, isWedding, type Quote, type StudioSettings } from './quotes.ts';
 
-/**
- * Lina's details in the PDF. Fixed until 12 · Datos del PDF (stage 5) makes them editable.
- */
+/** What every PDF says about the studio and never changes; the rest is 12 · Datos del PDF (`StudioSettings`). */
 export const STUDIO = {
   brand: 'Lina Nieto',
   tagline: 'Fotografía',
-  signer: 'Lina María Nieto Gómez',
   role: 'Fotógrafa',
   web: 'linanieto.com',
-  email: 'contacto@linanieto.com',
-  instagram: '@lix_marie',
   place: 'Bogotá, Colombia · 4°36′N 74°04′O',
+  /** The address the proposals are emailed from (verified in Resend, like the site's quote form). */
+  from: 'Lina Nieto <contacto@linanieto.com>',
+  fromAddress: 'contacto@linanieto.com',
+};
+
+/** The PDF's footer: web · email · WhatsApp · Instagram, leaving out what is empty. */
+export const studioFooter = (studio: Pick<StudioSettings, 'email' | 'whatsapp' | 'instagram'>) =>
+  [STUDIO.web, studio.email, studio.whatsapp, studio.instagram].filter(Boolean).join(' · ');
+
+const LONG_MONTHS = [
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre',
+];
+
+const namedPeople = (quote: Pick<Quote, 'client'>) =>
+  quote.client.people.map(person => person.firstName.trim()).filter(Boolean);
+
+/** "su boda", "su sesión de moda", "tu sesión de retrato", "su sesión" (blank service). */
+const occasion = (quote: Pick<Quote, 'serviceId' | 'serviceName' | 'client'>, plural: boolean) => {
+  const own = plural ? 'su' : 'tu';
+
+  if (isWedding(quote)) return `${own} boda`;
+
+  if (quote.serviceId === BLANK_SERVICE.id) return `${own} sesión`;
+
+  return `${own} sesión de ${quote.serviceName.toLocaleLowerCase('es')}`;
+};
+
+/** The email's subject (08): "Propuesta para su boda · Lina Nieto". */
+export const proposalSubject = (quote: Pick<Quote, 'serviceId' | 'serviceName' | 'client'>) =>
+  `Propuesta para ${occasion(quote, namedPeople(quote).length > 1)} · ${STUDIO.brand}`;
+
+/**
+ * The message of the email and of WhatsApp (Figma 08): "Hola, Ana y Luis: les comparto la propuesta para su boda
+ * del 18 de abril. Si quieren ajustar algo, me cuentan y lo revisamos. Un abrazo, Lina."
+ */
+export const proposalMessage = (
+  quote: Pick<Quote, 'serviceId' | 'serviceName' | 'client' | 'event'>,
+  studio: Pick<StudioSettings, 'name'>,
+) => {
+  const names = namedPeople(quote);
+  const plural = names.length > 1;
+  const greeting = names.length
+    ? `Hola, ${names.length > 1 ? `${names.slice(0, -1).join(', ')} y ${names.at(-1)}` : names[0]}:`
+    : 'Hola:';
+  const match = quote.event.date?.match(/^\d{4}-(\d{2})-(\d{2})$/);
+  const day = match ? ` del ${Number(match[2])} de ${LONG_MONTHS[Number(match[1]) - 1]}` : '';
+  const signer = studio.name.trim().split(/\s+/)[0] || STUDIO.brand;
+
+  return plural
+    ? `${greeting} les comparto la propuesta para ${occasion(quote, true)}${day}. Si quieren ajustar algo, me cuentan y lo revisamos. Un abrazo, ${signer}.`
+    : `${greeting} te comparto la propuesta para ${occasion(quote, false)}${day}. Si quieres ajustar algo, me cuentas y lo revisamos. Un abrazo, ${signer}.`;
+};
+
+/** A WhatsApp number for wa.me: digits only, and Colombia's 57 before a 10-digit mobile number. */
+export const whatsappNumber = (value: string) => {
+  const digits = value.replace(/\D/g, '');
+
+  return digits.length === 10 && digits.startsWith('3') ? `57${digits}` : digits;
 };
 
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];

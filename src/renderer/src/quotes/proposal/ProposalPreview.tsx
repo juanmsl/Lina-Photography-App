@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 
-import { ProposalDocument, type ProposalQuote } from './ProposalDocument';
+import { useProposalStudio } from '../useStudio';
+
+import { ProposalDocument, type ProposalQuote, type ProposalStudio } from './ProposalDocument';
 
 const WIDTH = 1240;
 
@@ -8,13 +10,16 @@ type Props = {
   quote: ProposalQuote;
   /** "Página 1 de 1 · 31 %" under the page (step 5). */
   caption?: boolean;
+  /** Another studio than the saved one (12's preview while editing). */
+  studio?: ProposalStudio;
 };
 
 /**
  * The proposal, scaled down to fit its panel whole (Figma 07 and 10): the same document the PDF prints, so what
  * Lina sees is what the client gets.
  */
-export const ProposalPreview = ({ quote, caption = false }: Props) => {
+export const ProposalPreview = ({ quote, caption = false, studio }: Props) => {
+  const saved = useProposalStudio();
   const box = useRef<HTMLDivElement>(null);
   const page = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0, page: 1754 });
@@ -54,7 +59,7 @@ export const ProposalPreview = ({ quote, caption = false }: Props) => {
           className='absolute top-0 left-0 origin-top-left'
           style={{ transform: `scale(${scale})` }}
         >
-          <ProposalDocument quote={quote} />
+          <ProposalDocument quote={quote} studio={studio ?? saved} />
         </div>
       </div>
       {caption && scale > 0 && (

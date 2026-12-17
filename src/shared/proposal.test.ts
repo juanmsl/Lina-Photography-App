@@ -10,9 +10,13 @@ import {
   proposalFacts,
   proposalMoney,
   proposalSections,
+  proposalMessage,
   proposalSigner,
+  proposalSubject,
   proposalSubtitle,
   shareOfPrice,
+  studioFooter,
+  whatsappNumber,
 } from './proposal.ts';
 import { BODA_CONDITIONS, BODA_GROUPS, DEFAULT_SERVICE_DEFAULTS } from './quote-templates.ts';
 import { DEFAULT_PDF_OPTIONS, pricingFromDefaults } from './quotes.ts';
@@ -134,4 +138,35 @@ test('file names', () => {
     'Propuesta-2026-014-Valentina-Ruiz-Pena.pdf',
   );
   assert.equal(pdfFileName({ ...boda, pdf: { ...DEFAULT_PDF_OPTIONS, fileName: 'Boda/Ana' } }), 'Boda-Ana.pdf');
+});
+
+test('email and WhatsApp texts', () => {
+  const event = { date: null, place: '', coverageHours: null, guests: null, deliveryWeeks: null, moments: [] };
+  const lina = { name: 'Lina María Nieto Gómez' };
+
+  assert.equal(proposalSubject(boda), 'Propuesta para su boda · Lina Nieto');
+  assert.equal(
+    proposalMessage({ ...boda, event: { ...event, date: '2027-04-18' } }, lina),
+    'Hola, Ana y Luis: les comparto la propuesta para su boda del 18 de abril. Si quieren ajustar algo, me cuentan y lo revisamos. Un abrazo, Lina.',
+  );
+
+  const portrait = {
+    ...boda,
+    serviceId: 'retrato',
+    serviceName: 'Retrato',
+    client: { ...couple, people: [{ firstName: 'Valentina', lastName: 'Ruiz' }] },
+    event,
+  };
+
+  assert.equal(proposalSubject(portrait), 'Propuesta para tu sesión de retrato · Lina Nieto');
+  assert.equal(
+    proposalMessage(portrait, lina),
+    'Hola, Valentina: te comparto la propuesta para tu sesión de retrato. Si quieres ajustar algo, me cuentas y lo revisamos. Un abrazo, Lina.',
+  );
+  assert.equal(whatsappNumber('310 456 7890'), '573104567890');
+  assert.equal(whatsappNumber('+57 310 456 7890'), '573104567890');
+  assert.equal(
+    studioFooter({ email: 'contacto@linanieto.com', whatsapp: '', instagram: '@lix_marie' }),
+    'linanieto.com · contacto@linanieto.com · @lix_marie',
+  );
 });

@@ -10,6 +10,7 @@ import {
   type SettingsView,
   type WatermarkSettings,
 } from '../shared/api';
+import { DEFAULT_STUDIO, type StudioSettings } from '../shared/quotes';
 
 import { DEFAULT_WATERMARK } from './watermark';
 
@@ -43,8 +44,10 @@ type Plain = {
   autoUpdate: boolean;
   /** Size of the photo cards in the grids ("Zoom de cuadrícula"). */
   gridZoom: GridZoom;
+  /** The Cotizador's 12 · Datos del PDF. */
+  studio: StudioSettings;
 };
-type Secrets = { cloudinaryUrl?: string; sanityToken?: string; deployHookUrl?: string };
+type Secrets = { cloudinaryUrl?: string; sanityToken?: string; deployHookUrl?: string; resendApiKey?: string };
 
 const DEFAULTS: Plain = {
   sanityProjectId: '',
@@ -56,6 +59,7 @@ const DEFAULTS: Plain = {
   unpublished: [],
   autoUpdate: true,
   gridZoom: 'medium',
+  studio: DEFAULT_STUDIO,
 };
 
 const dir = () => app.getPath('userData');
@@ -236,4 +240,50 @@ export const forgetCloudinary = async () => {
   await writeSecrets(rest);
 
   return settingsView();
+};
+
+const line = (value: unknown, max: number) =>
+  typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, max) : '';
+
+/** 12 · Datos del PDF as saved, with defaults for anything missing. */
+export const readStudio = async (): Promise<StudioSettings> => ({ ...DEFAULT_STUDIO, ...(await readPlain()).studio });
+
+/** Saves 12 · Datos del PDF (validated: plain one-line texts, a known theme). */
+export const saveStudio = async (input: StudioSettings): Promise<StudioSettings> => {
+  const studio: StudioSettings = {
+    name: line(input?.name, 120) || DEFAULT_STUDIO.name,
+    email: line(input?.email, 200),
+    whatsapp: line(input?.whatsapp, 40),
+    instagram: line(input?.instagram, 60),
+    theme: input?.theme === 'dark' ? 'dark' : 'light',
+    folder: line(input?.folder, 1000),
+    whatsappMessage: input?.whatsappMessage !== false,
+  };
+
+  if (studio.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(studio.email))
+    throw new Error('Revisa el correo: no parece válido.');
+
+  await updatePlain({ studio });
+
+  return studio;
+};
+
+/** "Conectar" in 12 · Envío: the Resend key that sends the proposals (a secret, never back to the window). */
+export const saveResendKey = async (key: string) => {
+  const value = line(key, 200);
+
+  if (!/^re_[A-Za-z0-9_]{10,}$/.test(value)) throw new Error('Esa no parece una API key de Resend (empieza por re_).');
+
+  if (!(await safeStorage.isAsyncEncryptionAvailable())) {
+    throw new Error('Este Mac no puede cifrar la clave ahora mismo, así que no se guardó.');
+  }
+
+  await writeSecrets({ ...(await readSecrets()), resendApiKey: value });
+};
+
+/** "Desconectar": forgets the Resend key. */
+export const forgetResendKey = async () => {
+  const { resendApiKey: _, ...rest } = await readSecrets();
+
+  await writeSecrets(rest);
 };
