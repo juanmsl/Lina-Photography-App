@@ -103,8 +103,9 @@ src/
   renderer/   the interface (index.html with a strict CSP)
     src/pages      LibraryPage (01), PhotoDetailPage (02), InboxPage (03), SettingsPage (04)
     src/quotes     the Cotizador (Cotizar in the rail): QuotesTitleBar, QuotesSidebar, QuotesApp, QuoteList and
-                   QuoteInspector (01), RatesPage (11), costs/CostGroupsEditor (rubros and concepts, reused by
-                   the wizard)
+                   QuoteInspector (01), RatesPage (11), costs/CostGroupsEditor (rubros and concepts, shared by
+                   Tarifas and the wizard), wizard/ (QuoteWizard with autosave, WizardSidebar and one file per
+                   step with its inspector: ServiceStep, ClientStep, CostsStep, PriceStep)
     src/components rail/ (AppRail), TitleBar, ThemeButton, GridZoomControl, Sidebar, PhotoCard, StatusBadge, Inspector, EditForm and PhotoForm (shared by 01 and
                    02), dialogs (Dialog and its uses, PublishDialog for 06), ProgressPanel, WatermarkCard;
                    versions/ (02) and settings/ (04)
@@ -200,8 +201,16 @@ The screens follow the Figma file:
   ⌘K), sort (Más recientes, Fecha del evento, Mayor total) and an inspector with the event, the price, what Lina
   keeps and the activity. The sidebar counts by status and by service, and the month card shows how many quotes sent
   this month were accepted. Statuses: Borrador, Enviado, Aceptado and Vencido (an Enviado past its validity, counted
-  from the day it was sent). With no quotes it shows "Todavía no hay presupuestos" (02). Creating and editing
-  quotes and the PDF come in the next stages.
+  from the day it was sent). With no quotes it shows "Todavía no hay presupuestos" (02). A draft can be opened
+  again ("Seguir editando", where Lina left it) or deleted ("Eliminar borrador", after a confirmation; its number is
+  never reused). Editing a sent quote and the PDF come in stage 4.
+- **Cotizador · Nuevo presupuesto (03–06):** "Nuevo presupuesto" (title bar, 02 or ⌘N) opens a four-step wizard with
+  a live summary on the right: 1 Servicio (a card per service plus "En blanco"), 2 Cliente y evento (people, contact,
+  date, place, hours, delivery; guests and moments only for weddings), 3 Costos (the rubros and concepts, the same
+  editor as Tarifas) and 4 Precio (imprevistos and margen sliders, rounding, discount, IVA, deposit and validity,
+  with what Lina keeps). The draft gets its number when step 1 continues and is saved half a second after every
+  change, so leaving with "← Presupuestos" keeps it. Changing the service of a draft asks first (it replaces the
+  costs and the price). Step 5 · PDF comes in stage 4.
 - **Cotizador · Tarifas (11):** the 7 services (Boda has example values; the others start empty), each with its
   rubros and concepts (add, remove, duplicate, reorder by dragging or from the "···" menu; quantity, unit and value)
   and its defaults (imprevistos, margen, anticipo, redondeo, validez), with the base cost and the suggested price.
@@ -233,9 +242,10 @@ The screens follow the Figma file:
 
 ## Next
 
-- **Cotizador** (designed 2026-12-16; stages 1 and 2 built: the rail, the data, the calculation, the list and
-  Tarifas): quotes for Lina's sessions inside this app: choose the service, client and event, costs, price, and a
-  PDF to download or send by email or WhatsApp. Built in stages, one PR each; next is stage 3 (the wizard 03–06).
+- **Cotizador** (designed 2026-12-16; stages 1–3 built: the rail, the data, the calculation, the list, Tarifas and
+  the wizard): quotes for Lina's sessions inside this app: choose the service, client and event, costs, price, and a
+  PDF to download or send by email or WhatsApp. Built in stages, one PR each; next is stage 4 (the PDF 07, saving
+  it, statuses, 09 and 10).
   Lina has to set her real rates in Tarifas. Spec, calculation, statuses
   and stages in [`docs/cotizador.md`](docs/cotizador.md).
 - Show the Vercel deployment's progress after publishing (see `.claude/CLAUDE.md` → Status for the options).

@@ -4,7 +4,7 @@ import { CHANNELS, type MenuCommand } from '../shared/api';
 
 /**
  * The app menu (macOS). It replaces Electron's default one: ⌘1 Fotos, ⌘2 Cotizar and ⌘, Ajustes switch parts of
- * the app (the rail), and ⌘+ / ⌘− size the photo cards ("Zoom de cuadrícula") instead of zooming the page.
+ * the app (the rail), ⌘N starts a quote, and ⌘+ / ⌘− size the photo cards ("Zoom de cuadrícula") instead of zooming the page.
  *
  * The zoom items only show their shortcut (`registerAccelerator: false`): the window handles ⌘+, ⌘= and ⌘−
  * itself, because a menu accelerator cannot cover both ⌘+ and ⌘= on every keyboard.
@@ -26,6 +26,10 @@ export const setAppMenu = (window: () => BrowserWindow | null) => {
         { type: 'separator' },
         { role: 'quit', label: 'Salir de Revelado' },
       ],
+    },
+    {
+      label: 'Archivo',
+      submenu: [{ label: 'Nuevo presupuesto', accelerator: 'CmdOrCtrl+N', click: () => send('newQuote') }],
     },
     { role: 'editMenu', label: 'Edición' },
     {

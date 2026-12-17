@@ -141,7 +141,9 @@ open questions asked first.
    numbering (`src/shared/quotes.ts`), the 7 services (`src/shared/quote-templates.ts`), and the screens 01 · Presupuestos,
    02 · Primera vez and 11 · Tarifas. "Nuevo presupuesto", "Seguir editando", "Descargar PDF" and "Crear el primer
    presupuesto" stay disabled until stages 3–4. See Built decisions (stage 2) below.
-3. The wizard 03–06 with the live inspector; drafts saved on every change.
+3. **Built (2026-12-16, `feat/quote-wizard`).** The wizard 03–06 with the live inspector
+   (`src/renderer/src/quotes/wizard/`), drafts created, saved, reopened and deleted through the main process
+   (`createQuote`, `saveQuote`, `deleteQuote`), ⌘N. See Built decisions (stage 3) below.
 4. The PDF (07), saving it, statuses, 09 and 10.
 5. Sending (08 email, WhatsApp), 12 · Datos del PDF and the reminders.
 
@@ -169,6 +171,29 @@ open questions asked first.
 - **Discount** is subtracted before rounding, as in Calculation.
 - **Tests:** `pnpm test` (`node --test`, also in the Checks workflow). **Seed:** `pnpm seed:quotes` writes 12
   example quotes to the local `quotes.json` (dev only).
+
+## Built decisions (stage 3, Juan, 2026-12-16)
+
+- **When the draft is born:** at step 1's "Continuar", with its number and the activity "Creado con la plantilla X"
+  (or "Creado en blanco"). "Cancelar" before that leaves nothing.
+- **Saving:** every change is saved 500 ms later (and at once when leaving the wizard); the sidebar says "Borrador
+  2026-015 · Guardado hace un momento". The main process only saves drafts and keeps the number, creation date and
+  status; it stores `step` and `reached` so "Seguir editando" opens where Lina left off (older drafts open at Precio).
+- **Deleting:** "Eliminar borrador" in 01's inspector, drafts only, after a confirmation; the number is never reused.
+  "Seguir editando" works for drafts only; editing an Enviado is stage 4.
+- **Service step:** a card per Tarifas service (copies included; an empty one says "Sin conceptos") plus "En blanco"
+  (no rubros, Boda's defaults, saved as "Sin plantilla", dashed swatch). Changing the service of an existing draft
+  asks first and replaces its costs and price (activity "Cambió a la plantilla X"); client and event stay.
+- **Client step:** one row per person (Nombre, Apellido; "+ Agregar persona", up to 6). Only one name is required to
+  continue; email, WhatsApp, date and place are optional (no date shows "Sin fecha" in the list). Boda (or a service
+  named "… boda …") says "LA PAREJA", "Fecha de la boda" and asks guests and the moments (Preparativos, Ceremonia,
+  Retratos de pareja, Recepción, Fiesta, Día después); other services say "EL CLIENTE" and "Fecha de la sesión".
+  Cómo llegaron: Instagram, Recomendación, linanieto.com, WhatsApp, Otro. Entrega: 2, 4, 6, 8 or 12 semanas.
+  Coverage hours never change concept quantities.
+- **Price step:** Imprevistos 0–30 % and Margen 0–100 % (slider, step 1, plus an editable box); rounding, deposit
+  and validity use the Tarifas options. "la pareja" or "el cliente" follows the number of people.
+- **Navigation:** "Continuar" advances; a done step in the sidebar goes back to it; "← Presupuestos" leaves and keeps
+  the draft. Step 5 · PDF shows "Pendiente" and "Ver el PDF" is disabled until stage 4.
 
 ## Open questions
 

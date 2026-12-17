@@ -9,14 +9,15 @@ type Props = {
   setSearch: (search: string) => void;
   /** The search only works on the list of quotes (not on Tarifas or the first-time state). */
   searchEnabled: boolean;
+  /** "Nuevo presupuesto" (also ⌘N in the menu): opens step 1 of the wizard. */
+  onNew: () => void;
 };
 
 /**
  * Figma "Barra de título · Cotizador": brand, search by client or number, "Nuevo presupuesto" and the theme. Like
- * Revelado's, it drags the window and leaves room for the traffic lights. "Nuevo presupuesto" arrives with the
- * wizard (stage 3).
+ * Revelado's, it drags the window and leaves room for the traffic lights.
  */
-export const QuotesTitleBar = ({ search, setSearch, searchEnabled }: Props) => {
+export const QuotesTitleBar = ({ search, setSearch, searchEnabled, onNew }: Props) => {
   const searchRef = useRef<HTMLInputElement>(null);
 
   // ⌘K focuses the search, as the hint in the field says. This bar is only mounted while Cotizar is on screen.
@@ -65,7 +66,7 @@ export const QuotesTitleBar = ({ search, setSearch, searchEnabled }: Props) => {
       </div>
       <div className='flex-1' />
       <div className='app-no-drag flex items-center gap-3.5'>
-        <Button color='accent' variant='solid' size='small' disabled>
+        <Button color='accent' variant='solid' size='small' onClick={onNew}>
           <LuPlus /> Nuevo presupuesto
         </Button>
         <ThemeButton />

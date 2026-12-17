@@ -56,6 +56,8 @@ export const App = () => {
   const [search, setSearch] = useState('');
   const [quoteSearch, setQuoteSearch] = useState('');
   const [quotesMode, setQuotesMode] = useState<QuotesMode>('loading');
+  /** Counts the requests for a new quote ("Nuevo presupuesto", ⌘N): Cotizar opens step 1 on each change. */
+  const [newQuote, setNewQuote] = useState(0);
   const [publishing, setPublishing] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null);
@@ -201,6 +203,11 @@ export const App = () => {
     [lastApp],
   );
 
+  const startQuote = useCallback(() => {
+    select('quotes');
+    setNewQuote(count => count + 1);
+  }, [select]);
+
   const zoom = useMemo(
     () => ({
       zoom: gridZoom,
@@ -249,9 +256,11 @@ export const App = () => {
       api.onMenuCommand((command: MenuCommand) => {
         if (command === 'zoomIn' || command === 'zoomOut') {
           if (photosShown) step(command === 'zoomIn' ? 1 : -1);
+        } else if (command === 'newQuote') {
+          startQuote();
         } else select(command);
       }),
-    [photosShown, select, step],
+    [photosShown, select, startQuote, step],
   );
   const detailPhoto = detailKey ? (library?.photos.find(p => p.key === detailKey) ?? null) : null;
 
@@ -322,7 +331,12 @@ export const App = () => {
         style={{ '--card-w': `${GRID_CARD_WIDTH[gridZoom]}px` } as CSSProperties}
       >
         {part === 'quotes' ? (
-          <QuotesTitleBar search={quoteSearch} setSearch={setQuoteSearch} searchEnabled={quotesMode === 'list'} />
+          <QuotesTitleBar
+            search={quoteSearch}
+            setSearch={setQuoteSearch}
+            searchEnabled={quotesMode === 'list'}
+            onNew={startQuote}
+          />
         ) : (
           <TitleBar
             settings={settings}
@@ -381,7 +395,7 @@ export const App = () => {
             />
           )}
           <div className={cn('flex min-w-0 flex-1', part !== 'quotes' && 'hidden')}>
-            <QuotesApp active={part === 'quotes'} search={quoteSearch} onMode={setQuotesMode} />
+            <QuotesApp active={part === 'quotes'} search={quoteSearch} onMode={setQuotesMode} newRequest={newQuote} />
           </div>
         </div>
         <ProgressPanel />
