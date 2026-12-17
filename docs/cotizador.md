@@ -144,7 +144,10 @@ open questions asked first.
 3. **Built (2026-12-16, `feat/quote-wizard`).** The wizard 03–06 with the live inspector
    (`src/renderer/src/quotes/wizard/`), drafts created, saved, reopened and deleted through the main process
    (`createQuote`, `saveQuote`, `deleteQuote`), ⌘N. See Built decisions (stage 3) below.
-4. The PDF (07), saving it, statuses, 09 and 10.
+4. **Built (2026-12-16, `feat/quote-pdf`).** Step 5 · PDF (07) with a live preview and its options, the proposal
+   document (`quotes/proposal/`), saving it with a native dialog (`src/main/proposal-pdf.ts`), Enviado, 09 · PDF
+   listo, 10 · detalle (Marcar aceptado, Editar, Duplicar, payments, activity) and the PDF texts in Tarifas. See
+   Built decisions (stage 4) below.
 5. Sending (08 email, WhatsApp), 12 · Datos del PDF and the reminders.
 
 ## Built decisions (stage 2, Juan, 2026-12-16)
@@ -193,9 +196,50 @@ open questions asked first.
 - **Price step:** Imprevistos 0–30 % and Margen 0–100 % (slider, step 1, plus an editable box); rounding, deposit
   and validity use the Tarifas options. "la pareja" or "el cliente" follows the number of people.
 - **Navigation:** "Continuar" advances; a done step in the sidebar goes back to it; "← Presupuestos" leaves and keeps
-  the draft. Step 5 · PDF shows "Pendiente" and "Ver el PDF" is disabled until stage 4.
+  the draft. (Step 5 · PDF came in stage 4.)
+
+## Built decisions (stage 4, Juan, 2026-12-16)
+
+- **The PDF:** one page only, A4 width (8.27 in), as tall as its content; never split into A4 pages (Juan). Made in
+  the main process: a hidden window loads the renderer with `?proposal=<id>` (`ProposalPrint`), waits for the fonts
+  and for `body[data-proposal=ready]`, measures the document (laid out at 1240 px) and calls `printToPDF` with that
+  page size and no margins. The same `ProposalDocument` is the preview in 07 and 10, scaled to fit.
+- **Saving:** "Descargar PDF" always asks where to save (native dialog, Juan). It opens in the folder of the last PDF
+  of that quote, else `~/Documents/Lina Nieto/Propuestas` (created if missing). The quote remembers the path
+  (`pdfPath`); "Abrir la carpeta" shows the file in Finder.
+- **Qué incluye:** each rubro has a "Nombre para el PDF" (`clientName`, falls back to the rubro's name) and each
+  concept a "Texto para el PDF" (`clientText`, `{n}` is the quantity). A concept with no text or quantity 0 is left
+  out, and so is a rubro with no lines left; the editor marks hidden concepts with a crossed eye. Both are edited
+  from the ··· menu of Tarifas and of step Costos. Boda ships with texts from Figma.
+- **Intro and conditions:** per service in Tarifas ("EN EL PDF": Introducción, Condiciones one per line), copied to
+  the quote when it is created; not editable in 07. The PDF adds "Los valores no incluyen IVA." (or "incluyen")
+  itself.
+- **07 options** (saved per quote, `pdf`): Tema (Cuarto claro / oscuro), Precio por concepto (the price split in
+  proportion to each concept's cost, adding up exactly), Condiciones, Espacio para firmar, Nombre del archivo
+  (default `Propuesta-2026-014-Ana-y-Luis.pdf`). The bar says "A4 · 1 página". IVA and discount show in "Inversión
+  total"; the deposit stays on the price before IVA, and the payments line says ", más IVA" when it applies.
+- **Studio data** (name, signer, email contacto@linanieto.com, Instagram, place) are fixed in `shared/proposal.ts`
+  until 12 · Datos del PDF (stage 5).
+- **Enviado:** saving the PDF of a draft makes it Enviado (`sentAt`, step 5, activity "PDF descargado"); the expiry
+  counts from then. Saving again ("Descargar PDF" in 01, "Descargar de nuevo" in 10) only adds "PDF descargado de
+  nuevo".
+- **09 · PDF listo** (no email yet): "PDF listo / para Ana & Luis", where it was saved, size, when, status and expiry;
+  Abrir la carpeta, Ver el presupuesto, Volver a presupuestos. WhatsApp, Enviar por correo and Reenviar are shown
+  disabled until stage 5.
+- **10 · detalle:** opened from 01's inspector ("Ver el presupuesto", non-drafts) or from 09. Duplicar (new draft
+  and number, everything but status, dates, payments and activity; "Duplicado de 2026-014"; opens at step 2),
+  Editar (asks, back to Borrador with the same number, opens at step 5, "Volvió a borrador"), Marcar aceptado
+  (also from Vencido; undone with "Volver a enviado" in the ··· menu).
+- **Payments:** "Registrar un pago" (amount, date, note; suggests the deposit, then the balance) stored on the quote
+  (`payments`) and in the activity. Dinero shows Anticipo · pendiente/pagado (paid ≥ deposit), Pagado, Saldo and Te
+  quedan. Payments go to the deposit first.
+- **Activity in 10:** the coming "Vence la propuesta" with a hollow dot, then what happened, newest first.
+- **Testing note:** the save dialog only accepts Guardar with the app in front; it was tried with computer use.
+  Screenshots of a background window can catch CSS transitions halfway.
 
 ## Open questions
+
+- Payments recorded on a quote that goes back to Borrador are kept; there is no way to delete a payment yet.
 
 - Email: Resend with an API key, or `mailto:` without one.
 - The real rates and the concepts of the other services (Lina).

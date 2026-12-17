@@ -8,18 +8,24 @@ import { formatEventDate, formatMoment, plural } from './format';
 import { InfoRow, InfoSection } from './parts';
 
 /**
- * The inspector of 01 · Presupuestos: the selected quote's event, price, activity and actions. Drafts can be edited
- * or deleted; editing a sent quote and the PDF arrive in stage 4, so those buttons are shown disabled.
+ * The inspector of 01 · Presupuestos: the selected quote's event, price, activity and actions. A draft can be
+ * edited or deleted; a quote that was sent opens in 10 and its PDF can be saved again.
  */
 type Props = {
   quote: QuoteView | null;
   /** "Seguir editando": opens a draft in the wizard where it was left. */
   onEdit: (quote: QuoteView) => void;
+  /** "Ver el presupuesto": 10 · detalle. */
+  onView: (quote: QuoteView) => void;
+  /** "Descargar PDF" of a quote that was sent. */
+  onDownload: (quote: QuoteView) => void;
   /** "Eliminar borrador", after a confirmation. */
   onDelete: (quote: QuoteView) => void;
+  /** What went wrong with the last action (saving the PDF). */
+  error?: string | null;
 };
 
-export const QuoteInspector = ({ quote, onEdit, onDelete }: Props) => {
+export const QuoteInspector = ({ quote, onEdit, onView, onDownload, onDelete, error = null }: Props) => {
   if (!quote) {
     return (
       <aside className='flex w-85 shrink-0 items-center justify-center border-l border-border bg-background-paper px-5'>
@@ -82,23 +88,25 @@ export const QuoteInspector = ({ quote, onEdit, onDelete }: Props) => {
         <InfoRow label='Último cambio' value={formatMoment(quote.updatedAt)} />
       </InfoSection>
       <div className='flex flex-col gap-4'>
-        <Button
-          color='accent'
-          variant='solid'
-          size='small'
-          fullWidth
-          disabled={quote.status !== 'draft'}
-          onClick={() => onEdit(quote)}
-        >
-          Seguir editando
-        </Button>
-        <Button color='primary' variant='outlined' size='small' fullWidth disabled>
-          Descargar PDF
-        </Button>
-        {quote.status === 'draft' && (
-          <Button color='alert' variant='text' size='small' fullWidth onClick={() => onDelete(quote)}>
-            Eliminar borrador
-          </Button>
+        {error && <p className='t-caption text-coral'>{error}</p>}
+        {quote.status === 'draft' ? (
+          <>
+            <Button color='accent' variant='solid' size='small' fullWidth onClick={() => onEdit(quote)}>
+              Seguir editando
+            </Button>
+            <Button color='alert' variant='text' size='small' fullWidth onClick={() => onDelete(quote)}>
+              Eliminar borrador
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button color='accent' variant='solid' size='small' fullWidth onClick={() => onView(quote)}>
+              Ver el presupuesto
+            </Button>
+            <Button color='primary' variant='outlined' size='small' fullWidth onClick={() => onDownload(quote)}>
+              Descargar PDF
+            </Button>
+          </>
         )}
       </div>
     </aside>

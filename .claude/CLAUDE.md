@@ -75,7 +75,12 @@ the content of https://linanieto.com, whose repo is `lina-nieto` (github.com/jua
   3)). Checked over CDP in both themes: each step, creating a draft (number and counter), autosave to quotes.json,
   leaving and "Seguir editando", going back through the steps, changing the service (confirmation, activity, client
   kept), "En blanco"-style empty service, the price controls, and deleting a draft (counter kept). ⌘N itself was not
-  pressed (menu accelerators do not fire over CDP); the title-bar button runs the same path. Next: stage 4.
+  pressed (menu accelerators do not fire over CDP); the title-bar button runs the same path. Merged as #38. Stage 4
+  (the PDF 07, saving it, Enviado, 09, 10, payments, PDF texts in Tarifas) built 2026-12-16 on `feat/quote-pdf` (see
+  `docs/cotizador.md` → Built decisions (stage 4)). Checked in both themes over CDP, plus computer use for the
+  native save dialog (its Guardar only works with the app in front): saving a real PDF (one page, 596 × 740 pt),
+  09, 10, a payment, Marcar aceptado and Volver a enviado, Editar (back to draft), Duplicar, Tarifas' PDF texts and
+  the dark PDF theme. Next: stage 5.
 - Open questions: what the site shows for a category
   without projects; whether 03 should also add photos at the start of a gallery; the Figma items with no backing
   yet (Strict transformations and API key rows in Verificación, "Las fotos nuevas llegan con marca", the Versiones
@@ -354,6 +359,10 @@ Electron + electron-vite, React 19, TypeScript, Polpo UI, Tailwind v4. Node 24 a
 - Wizard (stage 3, 2026-12-16): drafts are created at step 1's "Continuar" and autosaved 500 ms after each change
   (flushed on leaving); the save response never overwrites local state, so typing is not clobbered. `saveQuote`
   only accepts drafts. Each step file exports its body and its inspector. Details in `docs/cotizador.md`.
+- Proposal PDF (stage 4, 2026-12-16): one page, A4 width, height of the content, made with `printToPDF` from a hidden
+  window that loads the renderer with `?proposal=<id>`; always asks where to save (Juan). Shared code imported at
+  runtime by tests uses `.ts` extensions (`proposal.ts`). Screenshots of the dev window over CDP while it is in the
+  background can catch CSS transitions halfway: inject `*{transition:none!important}` first.
 - Look: Cuarto oscuro and Cuarto claro, following macOS. Sizes in the UI use the `t-*` utilities, not `text-<size>`, because Polpo's `cn`
   drops `text-<size>` next to a text color. Buttons use `color='primary'` (bone): Polpo's default gray is invisible
   on this background. Destructive actions use the Figma Botón variant "Peligro": coral fill with ink text

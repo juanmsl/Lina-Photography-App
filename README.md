@@ -96,22 +96,25 @@ src/
     snapshots.ts  snapshots.json: each changed document as it was at the last publication
     changes.ts    06 · Publicar: the changes since the last publication, Descartar and Deshacer
     quotes.ts     the Cotizador's data: quotes.json and rates.json (validated, atomic writes)
+    proposal-pdf.ts the proposal PDF: renders it in a hidden window, asks where to save it, shows it in Finder
     watermark.ts  the LN watermark tile (the only implementation; the site no longer has one)
   preload/    window.revelado: the only bridge (contextIsolation and sandbox on)
   shared/     api.ts: types and IPC channels shared by both sides; quote-math.ts (the quote calculation, pure),
-              quotes.ts (quote types, statuses, numbering), quote-templates.ts (the 7 services, Boda's template)
+              quotes.ts (quote types, statuses, numbering), quote-templates.ts (the 7 services, Boda's template),
+              proposal.ts (what the proposal PDF says)
   renderer/   the interface (index.html with a strict CSP)
     src/pages      LibraryPage (01), PhotoDetailPage (02), InboxPage (03), SettingsPage (04)
     src/quotes     the Cotizador (Cotizar in the rail): QuotesTitleBar, QuotesSidebar, QuotesApp, QuoteList and
                    QuoteInspector (01), RatesPage (11), costs/CostGroupsEditor (rubros and concepts, shared by
                    Tarifas and the wizard), wizard/ (QuoteWizard with autosave, WizardSidebar and one file per
-                   step with its inspector: ServiceStep, ClientStep, CostsStep, PriceStep)
+                   step with its inspector: ServiceStep, ClientStep, CostsStep, PriceStep, PdfStep), SentPage (09),
+                   QuoteDetail (10, payments), proposal/ (ProposalDocument, its preview and the print page)
     src/components rail/ (AppRail), TitleBar, ThemeButton, GridZoomControl, Sidebar, PhotoCard, StatusBadge, Inspector, EditForm and PhotoForm (shared by 01 and
                    02), dialogs (Dialog and its uses, PublishDialog for 06), ProgressPanel, WatermarkCard;
                    versions/ (02) and settings/ (04)
 ```
 
-`scripts/seed-quotes.ts` writes example quotes for development. `docs/` holds the specs of what is designed but not built yet (`cotizador.md`).
+`scripts/seed-quotes.ts` writes example quotes for development. `docs/` holds the specs of what is designed and being built (`cotizador.md`).
 
 ## Settings and secrets
 
@@ -203,19 +206,25 @@ The screens follow the Figma file:
   this month were accepted. Statuses: Borrador, Enviado, Aceptado and Vencido (an Enviado past its validity, counted
   from the day it was sent). With no quotes it shows "Todavía no hay presupuestos" (02). A draft can be opened
   again ("Seguir editando", where Lina left it) or deleted ("Eliminar borrador", after a confirmation; its number is
-  never reused). Editing a sent quote and the PDF come in stage 4.
+  never reused). A sent quote opens in 10 ("Ver el presupuesto") and its PDF can be saved again.
 - **Cotizador · Nuevo presupuesto (03–06):** "Nuevo presupuesto" (title bar, 02 or ⌘N) opens a four-step wizard with
   a live summary on the right: 1 Servicio (a card per service plus "En blanco"), 2 Cliente y evento (people, contact,
   date, place, hours, delivery; guests and moments only for weddings), 3 Costos (the rubros and concepts, the same
   editor as Tarifas) and 4 Precio (imprevistos and margen sliders, rounding, discount, IVA, deposit and validity,
   with what Lina keeps). The draft gets its number when step 1 continues and is saved half a second after every
   change, so leaving with "← Presupuestos" keeps it. Changing the service of a draft asks first (it replaces the
-  costs and the price). Step 5 · PDF comes in stage 4.
+  costs and the price). 5 PDF (07) shows the proposal as the client gets it, with its options (light or dark,
+  price per concept, conditions, signature, file name); "Descargar PDF" asks where to save it (one page, A4 wide,
+  as tall as needed; by default in Documentos/Lina Nieto/Propuestas) and the quote becomes Enviado.
+- **Cotizador · PDF listo (09) and detalle (10):** after saving, 09 says where it went. 10 shows the proposal,
+  Descargar de nuevo, Abrir la carpeta, Duplicar, Editar (back to draft, same number), Marcar aceptado (undo from
+  ···), the money (anticipo pendiente/pagado, saldo, what Lina keeps), "Registrar un pago" and the activity.
 - **Cotizador · Tarifas (11):** the 7 services (Boda has example values; the others start empty), each with its
   rubros and concepts (add, remove, duplicate, reorder by dragging or from the "···" menu; quantity, unit and value)
   and its defaults (imprevistos, margen, anticipo, redondeo, validez), with the base cost and the suggested price.
   Services can be renamed, duplicated and deleted (only when no quote uses them). "Guardar cambios" saves; leaving
-  with unsaved changes asks first. Changes only apply to new quotes.
+  with unsaved changes asks first. Changes only apply to new quotes. "EN EL PDF" holds each service's introduction
+  and conditions, and the ··· menu gives each rubro its name and each concept its line in the PDF.
 - **Zoom de cuadrícula:** a slider in the filters row of 01 sizes the photo cards (pequeño, medio, grande; ⌘+ / ⌘−).
   It sets the width of each card, so the grid fits as many columns as the window allows; the choice is saved.
 - **04 · Configuración:** the accounts and checks (with a "Verificación" panel and the plan usage), the watermark
@@ -242,10 +251,9 @@ The screens follow the Figma file:
 
 ## Next
 
-- **Cotizador** (designed 2026-12-16; stages 1–3 built: the rail, the data, the calculation, the list, Tarifas and
-  the wizard): quotes for Lina's sessions inside this app: choose the service, client and event, costs, price, and a
-  PDF to download or send by email or WhatsApp. Built in stages, one PR each; next is stage 4 (the PDF 07, saving
-  it, statuses, 09 and 10).
+- **Cotizador** (designed 2026-12-16; stages 1–4 built: the rail, the data, the calculation, the list, Tarifas, the
+  wizard, the PDF, 09 and 10): quotes for Lina's sessions inside this app. Built in stages, one PR each; next is
+  stage 5 (sending by email (08) and WhatsApp, 12 · Datos del PDF, the reminders).
   Lina has to set her real rates in Tarifas. Spec, calculation, statuses
   and stages in [`docs/cotizador.md`](docs/cotizador.md).
 - Show the Vercel deployment's progress after publishing (see `.claude/CLAUDE.md` → Status for the options).

@@ -4,7 +4,7 @@
  * (signed thumbnail URLs, check results, content).
  */
 
-import type { Quote, QuoteView, Rates } from './quotes';
+import type { Quote, QuotePayment, QuoteView, Rates } from './quotes';
 
 /** Settings shown in Configuración. Secrets appear only as "saved or not" plus a masked hint. */
 export type SettingsView = {
@@ -52,6 +52,9 @@ export const GRID_CARD_WIDTH: Record<GridZoom, number> = { small: 128, medium: 1
 export type AppPart = 'photos' | 'quotes' | 'settings';
 
 /** What the app menu asks the window to do (its shortcuts: ⌘1, ⌘2, ⌘,, ⌘N and ⌘+ / ⌘−). */
+/** What "Descargar PDF" answers: the quote after saving, where the file went and its size in bytes. */
+export type SavedPdf = { quote: QuoteView; path: string; size: number };
+
 export type MenuCommand = AppPart | 'zoomIn' | 'zoomOut' | 'newQuote';
 
 /** What Configuración sends to save. Empty secret fields keep the saved value. */
@@ -394,6 +397,16 @@ export type ReveladoApi = {
   saveQuote: (quote: Quote) => Promise<QuoteView>;
   /** Deletes a draft; its number is never given out again. */
   deleteQuote: (id: string) => Promise<void>;
+  /** "Descargar PDF": asks where, saves it and marks a draft as Enviado. Null when the dialog is cancelled. */
+  saveQuotePdf: (id: string) => Promise<SavedPdf | null>;
+  /** "Abrir la carpeta": the quote's last saved PDF in Finder. */
+  revealQuotePdf: (id: string) => Promise<void>;
+  /** "Marcar aceptado" (true) or "Volver a enviado" (false). */
+  setQuoteAccepted: (id: string, accepted: boolean) => Promise<QuoteView>;
+  /** "Editar" a sent or accepted quote: back to Borrador. */
+  reopenQuote: (id: string) => Promise<QuoteView>;
+  duplicateQuote: (id: string) => Promise<QuoteView>;
+  addPayment: (id: string, payment: Omit<QuotePayment, 'id'>) => Promise<QuoteView>;
 
   /** Subscribes to progress messages; returns the unsubscribe function. */
   onProgress: (listener: (progress: Progress) => void) => () => void;
@@ -449,6 +462,12 @@ export const CHANNELS = {
   createQuote: 'quotes:create',
   saveQuote: 'quotes:save',
   deleteQuote: 'quotes:delete',
+  saveQuotePdf: 'quotes:save-pdf',
+  revealQuotePdf: 'quotes:reveal-pdf',
+  setQuoteAccepted: 'quotes:set-accepted',
+  reopenQuote: 'quotes:reopen',
+  duplicateQuote: 'quotes:duplicate',
+  addPayment: 'quotes:add-payment',
   onProgress: 'progress',
   onUpdateStatus: 'update:changed',
   onMenuCommand: 'menu:command',

@@ -5,7 +5,7 @@ import { cn } from 'polpo/helpers';
 /** Figma "Barra de acciones": the step's summary on the left and its buttons on the right, under the content. */
 export const ActionBar = ({ title, detail, children }: { title: string; detail: string; children: ReactNode }) => (
   <div className='flex shrink-0 items-center gap-2.5 rounded-[0.625rem] border border-border bg-raised py-2.5 pr-2.5 pl-4'>
-    <span className='shrink-0 t-label font-semibold text-foreground'>{title}</span>
+    <span className='min-w-0 shrink truncate t-label font-semibold text-foreground'>{title}</span>
     <span className='min-w-0 flex-1 truncate font-code t-small text-smoke'>{detail}</span>
     {children}
   </div>

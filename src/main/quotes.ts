@@ -3,10 +3,12 @@ import { join } from 'node:path';
 
 import { app } from 'electron';
 
+import { formatMoney } from '../shared/quote-math';
 import { DEFAULT_SERVICE_DEFAULTS, DEFAULT_SERVICES } from '../shared/quote-templates';
 import {
   BLANK_SERVICE,
   CONTINGENCY_MAX,
+  DEFAULT_PDF_OPTIONS,
   CONTINGENCY_OPTIONS,
   DEPOSIT_OPTIONS,
   LAST_STEP,
@@ -19,10 +21,13 @@ import {
   fromTemplate,
   nextQuoteNumber,
   quoteView,
+  withQuoteDefaults,
   type CostGroup,
+  type PdfOptions,
   type Quote,
   type QuoteClient,
   type QuoteEvent,
+  type QuotePayment,
   type QuotePricing,
   type QuoteCounters,
   type QuoteView,
@@ -84,6 +89,7 @@ const cleanGroups = (groups: Array<CostGroup> | undefined): Array<CostGroup> =>
   (Array.isArray(groups) ? groups : []).map(group => ({
     id: text(group.id, 80) || crypto.randomUUID(),
     name: text(group.name) || 'Rubro',
+    clientName: text(group.clientName),
     concepts: (Array.isArray(group.concepts) ? group.concepts : []).map(concept => ({
       id: text(concept.id, 80) || crypto.randomUUID(),
       name: text(concept.name) || 'Concepto',
@@ -91,8 +97,15 @@ const cleanGroups = (groups: Array<CostGroup> | undefined): Array<CostGroup> =>
       quantity: amount(concept.quantity),
       unit: text(concept.unit, 40),
       unitValue: amount(concept.unitValue),
+      clientText: text(concept.clientText),
     })),
   }));
+
+const cleanConditions = (conditions: unknown) =>
+  (Array.isArray(conditions) ? conditions : [])
+    .map(line => text(line, 300))
+    .filter(Boolean)
+    .slice(0, 12);
 
 const HEX = /^#[0-9a-f]{6}$/i;
 
@@ -105,13 +118,47 @@ const cleanService = (service: ServiceRates): ServiceRates => ({
       : ['#9e9e99', '#333336'],
   groups: cleanGroups(service.groups),
   defaults: cleanDefaults(service.defaults),
+  intro: text(service.intro, 1200),
+  conditions: cleanConditions(service.conditions),
 });
+
+/**
+ * Fills, from the built-in service with the same id, what a service saved before stage 4 is missing: the PDF's
+ * introduction and conditions and the texts for the client of its rubros and concepts. Values Lina already wrote
+ * (even empty ones) stay.
+ */
+const withPdfTexts = (service: ServiceRates): ServiceRates => {
+  const builtIn = DEFAULT_SERVICES.find(s => s.id === service.id);
+  const groups = Array.isArray(service.groups) ? service.groups : [];
+  const fromBuiltIn = new Map<string, string | undefined>(
+    builtIn?.groups.flatMap(g => [
+      [g.id, g.clientName] as const,
+      ...g.concepts.map(c => [c.id, c.clientText] as const),
+    ]),
+  );
+
+  return {
+    ...service,
+    intro: service.intro ?? builtIn?.intro ?? '',
+    conditions: service.conditions ?? builtIn?.conditions ?? [],
+    groups: groups.map(group => ({
+      ...group,
+      clientName: group.clientName ?? fromBuiltIn.get(group.id) ?? '',
+      concepts: (Array.isArray(group.concepts) ? group.concepts : []).map(concept => ({
+        ...concept,
+        clientText: concept.clientText ?? fromBuiltIn.get(concept.id) ?? '',
+      })),
+    })),
+  };
+};
 
 /** Tarifas. Written from the built-in services the first time it is read. */
 export const getRates = async (): Promise<Rates> => {
   const stored = await readJson<Rates>(ratesFile());
 
-  if (stored && Array.isArray(stored.services)) return { services: stored.services.map(cleanService) };
+  if (stored && Array.isArray(stored.services)) {
+    return { services: stored.services.map(service => cleanService(withPdfTexts(service))) };
+  }
 
   const rates = { services: DEFAULT_SERVICES };
 
@@ -125,7 +172,7 @@ const readQuotesFile = async (): Promise<QuotesFile> => {
 
   return {
     counters: stored?.counters && typeof stored.counters === 'object' ? stored.counters : {},
-    quotes: Array.isArray(stored?.quotes) ? stored.quotes : [],
+    quotes: Array.isArray(stored?.quotes) ? stored.quotes.map(withQuoteDefaults) : [],
   };
 };
 
@@ -211,6 +258,14 @@ const cleanPricing = (pricing: Partial<QuotePricing> | undefined): QuotePricing 
   vat: pricing?.vat === true,
 });
 
+const cleanPdf = (pdf: Partial<PdfOptions> | undefined): PdfOptions => ({
+  theme: pdf?.theme === 'dark' ? 'dark' : 'light',
+  itemPrices: pdf?.itemPrices === true,
+  conditions: pdf?.conditions ?? DEFAULT_PDF_OPTIONS.conditions,
+  signature: pdf?.signature ?? DEFAULT_PDF_OPTIONS.signature,
+  fileName: text(pdf?.fileName, 120),
+});
+
 const step = (value: unknown, fallback: number) => count(value, LAST_STEP) || fallback;
 
 /**
@@ -239,6 +294,9 @@ export const createQuote = async (serviceId: string | null): Promise<QuoteView> 
     sentAt: null,
     acceptedAt: null,
     activity: [{ at, text: service ? `Creado con la plantilla ${service.name}` : 'Creado en blanco' }],
+    pdf: { ...DEFAULT_PDF_OPTIONS },
+    pdfPath: null,
+    payments: [],
     step: 2,
     reached: 2,
   };
@@ -250,7 +308,7 @@ export const createQuote = async (serviceId: string | null): Promise<QuoteView> 
 
 /**
  * Saves a draft as the wizard edits it (every change, a moment later). Its number, status, dates and activity stay
- * as stored; changing its service notes it in the activity. Only drafts can be edited so far.
+ * as stored; changing its service notes it in the activity. Only drafts can be edited ("Editar" reopens a sent one).
  */
 export const saveQuote = async (quote: Quote): Promise<QuoteView> => {
   const file = await readQuotesFile();
@@ -274,6 +332,9 @@ export const saveQuote = async (quote: Quote): Promise<QuoteView> => {
     event: cleanEvent(quote.event),
     groups: cleanGroups(quote.groups),
     pricing: cleanPricing(quote.pricing),
+    intro: text(quote.intro, 1200),
+    conditions: cleanConditions(quote.conditions),
+    pdf: cleanPdf(quote.pdf),
     step: step(quote.step, stored.step ?? 1),
     reached: Math.max(step(quote.reached, 1), step(quote.step, 1), stored.reached ?? 1),
     updatedAt: at,
@@ -304,3 +365,132 @@ export const deleteQuote = async (id: string) => {
 
   await writeJson(quotesFile(), { ...file, quotes: file.quotes.filter(q => q.id !== id) });
 };
+
+/** Reads one quote, changes it with `change` and saves it, noting the time. */
+const updateQuote = async (id: string, change: (quote: Quote, at: string) => Quote): Promise<QuoteView> => {
+  const file = await readQuotesFile();
+  const index = file.quotes.findIndex(q => q.id === id);
+
+  if (index < 0) throw new Error('Ese presupuesto ya no existe.');
+
+  const at = new Date().toISOString();
+  const saved = { ...change(file.quotes[index], at), updatedAt: at };
+
+  await writeJson(quotesFile(), { ...file, quotes: file.quotes.map((q, i) => (i === index ? saved : q)) });
+
+  return quoteView(saved);
+};
+
+/** One quote as stored, for the PDF. */
+export const getQuote = async (id: string): Promise<Quote> => {
+  const quote = (await readQuotesFile()).quotes.find(q => q.id === id);
+
+  if (!quote) throw new Error('Ese presupuesto ya no existe.');
+
+  return quote;
+};
+
+/**
+ * Notes that the quote's PDF was saved at `path`. A draft becomes Enviado then (its validity counts from today); a
+ * quote already sent keeps its date.
+ */
+export const markPdfSaved = (id: string, path: string) =>
+  updateQuote(id, (quote, at) => ({
+    ...quote,
+    pdfPath: path,
+    ...(quote.status === 'draft' ? { status: 'sent' as const, sentAt: at, step: LAST_STEP, reached: LAST_STEP } : {}),
+    activity: [
+      ...quote.activity,
+      { at, text: quote.status === 'draft' ? 'PDF descargado' : 'PDF descargado de nuevo' },
+    ],
+  }));
+
+/** "Marcar aceptado" (an Enviado, also a Vencido) and its undo, "Volver a enviado". */
+export const setQuoteAccepted = (id: string, accepted: boolean) =>
+  updateQuote(id, (quote, at) => {
+    if (accepted && quote.status !== 'sent') throw new Error(`El ${quote.number} no está enviado.`);
+
+    if (!accepted && quote.status !== 'accepted') throw new Error(`El ${quote.number} no está aceptado.`);
+
+    return {
+      ...quote,
+      status: accepted ? 'accepted' : 'sent',
+      acceptedAt: accepted ? at : null,
+      activity: [...quote.activity, { at, text: accepted ? 'Marcado como aceptado' : 'Volvió a enviado' }],
+    };
+  });
+
+/** "Editar" a quote already sent or accepted: it goes back to Borrador, with its number, on step 5 · PDF. */
+export const reopenQuote = (id: string) =>
+  updateQuote(id, (quote, at) => {
+    if (quote.status === 'draft') return quote;
+
+    return {
+      ...quote,
+      status: 'draft',
+      sentAt: null,
+      acceptedAt: null,
+      step: LAST_STEP,
+      reached: LAST_STEP,
+      activity: [...quote.activity, { at, text: 'Volvió a borrador' }],
+    };
+  });
+
+/** "Duplicar": a new draft with a new number and the same client, event, costs, price and PDF texts. */
+export const duplicateQuote = async (id: string): Promise<QuoteView> => {
+  const file = await readQuotesFile();
+  const source = file.quotes.find(q => q.id === id);
+
+  if (!source) throw new Error('Ese presupuesto ya no existe.');
+
+  const now = new Date();
+  const { number, counters } = nextQuoteNumber(file.counters, now.getFullYear());
+  const at = now.toISOString();
+  const quote: Quote = {
+    ...source,
+    id: crypto.randomUUID(),
+    number,
+    groups: source.groups.map(group => ({
+      ...group,
+      id: crypto.randomUUID(),
+      concepts: group.concepts.map(concept => ({ ...concept, id: crypto.randomUUID() })),
+    })),
+    pdf: { ...source.pdf, fileName: '' },
+    status: 'draft',
+    createdAt: at,
+    updatedAt: at,
+    sentAt: null,
+    acceptedAt: null,
+    pdfPath: null,
+    payments: [],
+    activity: [{ at, text: `Duplicado de ${source.number}` }],
+    step: 2,
+    reached: LAST_STEP,
+  };
+
+  await writeJson(quotesFile(), { counters, quotes: [...file.quotes, quote] });
+
+  return quoteView(quote, now);
+};
+
+/** "Registrar un pago" on a quote that was sent. */
+export const addPayment = (id: string, payment: Omit<QuotePayment, 'id'>) =>
+  updateQuote(id, (quote, at) => {
+    if (quote.status === 'draft') throw new Error('Un borrador todavía no recibe pagos.');
+
+    const value = amount(payment?.amount);
+
+    if (!value) throw new Error('Escribe el valor del pago.');
+
+    const date = typeof payment?.date === 'string' && DATE.test(payment.date) ? payment.date : at.slice(0, 10);
+    const note = text(payment?.note, 200);
+
+    return {
+      ...quote,
+      payments: [...quote.payments, { id: crypto.randomUUID(), amount: value, date, note }],
+      activity: [
+        ...quote.activity,
+        { at, text: `Pago de ${formatMoney(value)} registrado${note ? ` (${note})` : ''}` },
+      ],
+    };
+  });

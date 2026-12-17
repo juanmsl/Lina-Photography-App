@@ -31,14 +31,26 @@ import {
 } from './inbox';
 import { edit, loadLibrary } from './library';
 import { setAppMenu } from './menu';
+import { revealQuotePdf, saveQuotePdf } from './proposal-pdf';
 import { getVersions, publish, regenerate, regenerateAll } from './publish';
-import { createQuote, deleteQuote, getQuotes, getRates, saveQuote, saveRates } from './quotes';
+import {
+  addPayment,
+  createQuote,
+  deleteQuote,
+  duplicateQuote,
+  getQuotes,
+  getRates,
+  reopenQuote,
+  saveQuote,
+  saveRates,
+  setQuoteAccepted,
+} from './quotes';
 import { checkSanity } from './sanity';
 import { forgetCloudinary, saveSettings, setGridZoom, settingsView } from './settings';
 import { checkForUpdates, installUpdate, openRelease, setAutoUpdate, startUpdater, updateStatus } from './updater';
 import { watermarkTileSvg } from './watermark';
 
-import type { Quote, Rates } from '../shared/quotes';
+import type { Quote, QuotePayment, Rates } from '../shared/quotes';
 
 /** The window's own background (Cuarto oscuro's or Cuarto claro's ink), so it never flashes the other one while loading. */
 const background = () => (nativeTheme.shouldUseDarkColors ? '#0a0a0b' : '#f2efea');
@@ -161,6 +173,12 @@ const registerIpc = () => {
   handle(CHANNELS.createQuote, (serviceId: string | null) => createQuote(serviceId));
   handle(CHANNELS.saveQuote, (quote: Quote) => saveQuote(quote));
   handle(CHANNELS.deleteQuote, (id: string) => deleteQuote(id));
+  handle(CHANNELS.saveQuotePdf, (id: string) => saveQuotePdf(window(), id));
+  handle(CHANNELS.revealQuotePdf, (id: string) => revealQuotePdf(id));
+  handle(CHANNELS.setQuoteAccepted, (id: string, accepted: boolean) => setQuoteAccepted(id, accepted === true));
+  handle(CHANNELS.reopenQuote, (id: string) => reopenQuote(id));
+  handle(CHANNELS.duplicateQuote, (id: string) => duplicateQuote(id));
+  handle(CHANNELS.addPayment, (id: string, payment: Omit<QuotePayment, 'id'>) => addPayment(id, payment));
 
   handle(CHANNELS.getUpdateStatus, updateStatus);
   handle(CHANNELS.checkForUpdates, () => checkForUpdates(true));

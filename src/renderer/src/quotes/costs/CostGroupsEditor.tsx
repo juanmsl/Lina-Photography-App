@@ -1,10 +1,12 @@
-import { Input, InputNumber, Menu } from 'polpo/components';
+import { Button, Input, InputNumber, Menu } from 'polpo/components';
 import { cn } from 'polpo/helpers';
 import { useModal } from 'polpo/hooks';
 import { useRef, useState, type DragEvent } from 'react';
-import { LuEllipsis, LuGripVertical, LuMinus, LuPlus } from 'react-icons/lu';
+import { LuEllipsis, LuEyeOff, LuGripVertical, LuMinus, LuPlus } from 'react-icons/lu';
 
+import { fillText } from '../../../../shared/proposal';
 import { formatMoney, groupTotal, subtotal } from '../../../../shared/quote-math';
+import { Dialog } from '../../components/Dialog';
 import { plural } from '../format';
 
 import type { CostConcept, CostGroup } from '../../../../shared/quotes';
@@ -27,10 +29,10 @@ const move = <T,>(items: Array<T>, from: number, to: number) => {
   return next;
 };
 
-type RowMenuItem = { label: string; onClick: () => void; disabled?: boolean; danger?: boolean };
+export type RowMenuItem = { label: string; onClick: () => void; disabled?: boolean; danger?: boolean };
 
 /** The "···" of a row or a rubro. */
-const RowMenu = ({ id, label, items }: { id: string; label: string; items: Array<RowMenuItem> }) => {
+export const RowMenu = ({ id, label, items }: { id: string; label: string; items: Array<RowMenuItem> }) => {
   const menu = useModal<HTMLButtonElement>();
 
   return (
@@ -150,7 +152,12 @@ const CostRow = ({ concept, onChange, menu, onDragStart, onDrop }: RowProps) => 
           decimalSeparator=','
         />
       </div>
-      <span className='min-w-0 flex-1 text-right t-label font-semibold text-foreground'>
+      <span className='flex min-w-0 flex-1 items-center justify-end gap-2 t-label font-semibold text-foreground'>
+        {!concept.clientText?.trim() && (
+          <span title='No sale en el PDF' aria-label='No sale en el PDF' className='text-smoke'>
+            <LuEyeOff className='size-3' />
+          </span>
+        )}
         {formatMoney(subtotal(concept))}
       </span>
       <span className='pl-2.5'>
@@ -175,8 +182,81 @@ export const newGroup = (): CostGroup => ({ id: crypto.randomUUID(), name: 'Nuev
  * The rubros and their concepts, editable: rename, add, duplicate, reorder (drag the grip or use the menu) and
  * remove concepts and rubros. Used by Tarifas and, from stage 3, by the wizard's Costos.
  */
+/** What "Texto para el PDF…" or "Nombre para el PDF…" is editing. */
+type PdfTextTarget = { group: number; concept: number | null; value: string };
+
+/** The line the client reads for a concept, or a rubro's title in the PDF (docs/cotizador.md → stage 4). */
+const PdfTextDialog = ({
+  target,
+  groups,
+  onClose,
+  onSave,
+}: {
+  target: PdfTextTarget;
+  groups: Array<CostGroup>;
+  onClose: () => void;
+  onSave: (value: string) => void;
+}) => {
+  const [value, setValue] = useState(target.value);
+  const group = groups[target.group];
+  const concept = target.concept === null ? null : group.concepts[target.concept];
+
+  return (
+    <Dialog
+      id='pdf-text'
+      title={concept ? 'Texto para el PDF' : 'Nombre para el PDF'}
+      voice={concept ? concept.name : group.name}
+      isOpen
+      onClose={onClose}
+      actions={
+        <>
+          <Button color='primary' variant='text' size='small' onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button color='accent' variant='solid' size='small' onClick={() => onSave(value.trim())}>
+            Guardar texto
+          </Button>
+        </>
+      }
+    >
+      <Input
+        name='pdf-text-value'
+        label={concept ? 'Lo que lee el cliente en "Qué incluye"' : 'Título del rubro en "Qué incluye"'}
+        value={value}
+        setValue={setValue}
+        placeholder={concept ? 'Fotógrafa principal durante {n} horas' : group.name}
+        autoFocus
+      />
+      <p className='font-code t-small text-smoke'>
+        {concept
+          ? value.trim()
+            ? `En el PDF: — ${fillText(value, concept.quantity)}. {n} es la cantidad.`
+            : 'Vacío: este concepto no sale en el PDF (su costo sí cuenta en el precio).'
+          : `Vacío: usa el nombre del rubro, "${group.name}".`}
+      </p>
+    </Dialog>
+  );
+};
+
 export const CostGroupsEditor = ({ groups, onChange, aside, addGroup = true }: Props) => {
   const dragged = useRef<{ group: number; concept: number } | null>(null);
+  const [pdfText, setPdfText] = useState<PdfTextTarget | null>(null);
+
+  const savePdfText = (value: string) => {
+    if (!pdfText) return;
+
+    const group = groups[pdfText.group];
+
+    if (pdfText.concept === null) setGroup(pdfText.group, { ...group, clientName: value });
+    else {
+      setConcepts(
+        pdfText.group,
+        group.concepts.map((concept, i) => (i === pdfText.concept ? { ...concept, clientText: value } : concept)),
+      );
+    }
+
+    setPdfText(null);
+  };
 
   const setGroup = (index: number, group: CostGroup) => onChange(groups.map((g, i) => (i === index ? group : g)));
   const setConcepts = (index: number, concepts: Array<CostConcept>) => setGroup(index, { ...groups[index], concepts });
@@ -222,6 +302,10 @@ export const CostGroupsEditor = ({ groups, onChange, aside, addGroup = true }: P
               id={`${group.id}-menu`}
               label={`Opciones de ${group.name}`}
               items={[
+                {
+                  label: 'Nombre para el PDF…',
+                  onClick: () => setPdfText({ group: g, concept: null, value: group.clientName ?? '' }),
+                },
                 { label: 'Subir rubro', disabled: g === 0, onClick: () => onChange(move(groups, g, g - 1)) },
                 {
                   label: 'Bajar rubro',
@@ -256,6 +340,10 @@ export const CostGroupsEditor = ({ groups, onChange, aside, addGroup = true }: P
               }}
               onDrop={() => dropAt(g, c)}
               menu={[
+                {
+                  label: 'Texto para el PDF…',
+                  onClick: () => setPdfText({ group: g, concept: c, value: concept.clientText ?? '' }),
+                },
                 {
                   label: 'Subir',
                   disabled: c === 0,
@@ -309,6 +397,9 @@ export const CostGroupsEditor = ({ groups, onChange, aside, addGroup = true }: P
         >
           <LuPlus className='size-4' /> Agregar rubro
         </button>
+      )}
+      {pdfText && (
+        <PdfTextDialog target={pdfText} groups={groups} onClose={() => setPdfText(null)} onSave={savePdfText} />
       )}
     </div>
   );
