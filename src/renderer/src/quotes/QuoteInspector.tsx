@@ -1,0 +1,86 @@
+import { Button } from 'polpo/components';
+
+import { formatMoney, quoteTotals } from '../../../shared/quote-math';
+import { clientShortName, type QuoteView } from '../../../shared/quotes';
+
+import { StatusPill } from './StatusPill';
+import { formatEventDate, formatMoment, plural } from './format';
+import { InfoRow, InfoSection } from './parts';
+
+/**
+ * The inspector of 01 · Presupuestos: the selected quote's event, price, activity and actions. Editing and the PDF
+ * arrive in stages 3 and 4, so their buttons are shown disabled.
+ */
+export const QuoteInspector = ({ quote }: { quote: QuoteView | null }) => {
+  if (!quote) {
+    return (
+      <aside className='flex w-85 shrink-0 items-center justify-center border-l border-border bg-background-paper px-5'>
+        <span className='t-label text-smoke'>Elige un presupuesto para ver su resumen.</span>
+      </aside>
+    );
+  }
+
+  const totals = quoteTotals(quote.groups, quote.pricing);
+  const { event } = quote;
+  const couple = quote.client.people.length > 1;
+
+  return (
+    <aside
+      aria-label={`Presupuesto ${quote.number}`}
+      className='flex w-85 shrink-0 flex-col gap-4 overflow-y-auto border-l border-border bg-background-paper px-5 pt-4 pb-5'
+    >
+      <div className='flex items-center gap-2'>
+        <span className='flex-1 font-code t-label font-medium text-foreground'>{quote.number}</span>
+        <StatusPill status={quote.status} />
+      </div>
+      <div className='flex flex-col'>
+        <span className='truncate font-title text-2xl font-extrabold tracking-[-0.01em] text-foreground'>
+          {clientShortName(quote.client)}
+        </span>
+        <span className='truncate font-serif text-xl text-gold italic'>
+          {quote.serviceName.toLocaleLowerCase('es')}
+          {event.date ? ` · ${formatEventDate(event.date)}` : ''}
+        </span>
+      </div>
+      {(event.place || event.coverageHours || event.deliveryWeeks) && (
+        <InfoSection label='Evento'>
+          {event.place && <InfoRow label='Lugar' value={event.place} />}
+          {event.coverageHours ? (
+            <InfoRow label='Cobertura' value={plural(event.coverageHours, 'hora', 'horas')} />
+          ) : null}
+          {event.deliveryWeeks ? (
+            <InfoRow label='Entrega' value={plural(event.deliveryWeeks, 'semana', 'semanas')} />
+          ) : null}
+        </InfoSection>
+      )}
+      <InfoSection label='Precio'>
+        <InfoRow
+          label={couple ? 'Precio para la pareja' : 'Precio para el cliente'}
+          value={formatMoney(totals.price)}
+          strong
+        />
+        {quote.pricing.vat && <InfoRow label='Con IVA (19 %)' value={formatMoney(totals.priceWithVat)} />}
+        <InfoRow label='Costo total' value={formatMoney(totals.totalCost)} />
+        <InfoRow label='Te quedan' value={formatMoney(totals.keep)} />
+        <InfoRow label={`Anticipo · ${quote.pricing.depositPct} %`} value={formatMoney(totals.deposit)} />
+      </InfoSection>
+      <InfoSection label='Actividad'>
+        {quote.activity.map(item => (
+          <InfoRow key={`${item.at}-${item.text}`} label={item.text} value={formatMoment(item.at)} />
+        ))}
+        {quote.status === 'expired' && quote.expiresAt && (
+          <InfoRow label='Venció' value={formatMoment(quote.expiresAt)} />
+        )}
+        <InfoRow label='Último cambio' value={formatMoment(quote.updatedAt)} />
+      </InfoSection>
+      <div className='flex flex-col gap-4'>
+        <Button color='accent' variant='solid' size='small' fullWidth disabled>
+          Seguir editando
+        </Button>
+        <Button color='primary' variant='outlined' size='small' fullWidth disabled>
+          Descargar PDF
+        </Button>
+      </div>
+    </aside>
+  );
+};

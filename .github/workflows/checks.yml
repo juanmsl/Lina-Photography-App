@@ -1,4 +1,5 @@
-# Runs on every pull request: ESLint and the TypeScript check (the same as `pnpm lint` and `pnpm exec tsc -b`).
+# Runs on every pull request: ESLint, the TypeScript check and the tests (the same as `pnpm lint`, `pnpm exec tsc -b`
+# and `pnpm test`).
 name: Checks
 
 on:
@@ -13,7 +14,7 @@ permissions:
 
 jobs:
   checks:
-    name: ESLint and TypeScript
+    name: ESLint, TypeScript and tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -34,3 +35,6 @@ jobs:
 
       - name: TypeScript
         run: pnpm exec tsc -b
+
+      - name: Tests
+        run: pnpm test

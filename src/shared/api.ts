@@ -4,6 +4,8 @@
  * (signed thumbnail URLs, check results, content).
  */
 
+import type { QuoteView, Rates } from './quotes';
+
 /** Settings shown in Configuración. Secrets appear only as "saved or not" plus a masked hint. */
 export type SettingsView = {
   cloudinary: {
@@ -380,6 +382,13 @@ export type ReveladoApi = {
   /** Remembers the size of the photo cards (settings.json `gridZoom`). */
   setGridZoom: (zoom: GridZoom) => Promise<void>;
 
+  /** Every quote of the Cotizador (quotes.json), most recently changed first, with Vencido worked out. */
+  getQuotes: () => Promise<Array<QuoteView>>;
+  /** Tarifas (rates.json): the services and their templates. */
+  getRates: () => Promise<Rates>;
+  /** Saves Tarifas; existing quotes keep their values. Refuses to drop a service that quotes use. */
+  saveRates: (rates: Rates) => Promise<Rates>;
+
   /** Subscribes to progress messages; returns the unsubscribe function. */
   onProgress: (listener: (progress: Progress) => void) => () => void;
   /** Subscribes to update status changes; returns the unsubscribe function. */
@@ -428,6 +437,9 @@ export const CHANNELS = {
   openRelease: 'update:open-release',
   setTheme: 'theme:set',
   setGridZoom: 'grid:zoom',
+  getQuotes: 'quotes:get',
+  getRates: 'rates:get',
+  saveRates: 'rates:save',
   onProgress: 'progress',
   onUpdateStatus: 'update:changed',
   onMenuCommand: 'menu:command',

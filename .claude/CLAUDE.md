@@ -10,7 +10,7 @@ the content of https://linanieto.com, whose repo is `lina-nieto` (github.com/jua
   the modes "Cuarto oscuro" and "Cuarto claro"). Since 2026-12-16 also the page "Cotizador" (the quotes app), the
   Recursos section "Cotizador · componentes" and the component "Zoom de cuadrícula"; every window in "Pantallas" has
   the app rail and no gear in the title bar.
-- `docs/cotizador.md`: the spec of the Cotizador (quotes), designed 2026-12-16 and not built yet.
+- `docs/cotizador.md`: the spec of the Cotizador (quotes), designed 2026-12-16 and built in stages.
 - Read `README.md` first: commands, structure, settings, what exists and what is next.
 - `.claude/skills/polpo`: how to use the Polpo UI library (copied from lina-nieto). Use it for all UI, never another kit.
 
@@ -66,7 +66,11 @@ the content of https://linanieto.com, whose repo is `lina-nieto` (github.com/jua
   Checked in the dev app in both themes over the Chrome DevTools Protocol (`electron-vite dev --remoteDebuggingPort`;
   background clicks from computer use do not reach the Electron window): 01 (all photos and a project), 02, 03, 04,
   Cotizar's empty state, the zoom steps (⌘= / ⌘−, saved), switching parts and coming back to the same view, and the
-  "Visualización → Cotizar" menu item. Next: stage 2.
+  "Visualización → Cotizar" menu item. Merged as #36. Stage 2 (data, math, 01 Presupuestos, 02 Primera vez, 11
+  Tarifas) built 2026-12-16 on `feat/quotes-data` (see Decisions → Cotizador data). Checked over CDP in both themes
+  with the seed quotes (`pnpm seed:quotes`, local file only): list, filters by status and service, search, sort,
+  inspector, empty state, Tarifas (editing, the row menu, drag to reorder, the unsaved-changes dialog, duplicating
+  and deleting a service, saving) and the main-process refusal to delete a used service. Next: stage 3.
 - Open questions: what the site shows for a category
   without projects; whether 03 should also add photos at the start of a gallery; the Figma items with no backing
   yet (Strict transformations and API key rows in Verificación, "Las fotos nuevas llegan con marca", the Versiones
@@ -336,6 +340,12 @@ Electron + electron-vite, React 19, TypeScript, Polpo UI, Tailwind v4. Node 24 a
     it follows the step chosen elsewhere. The zoom shows in every library view, not only a project's. ⌘+ / ⌘=
     / ⌘− are handled by the window (a menu accelerator cannot cover both + and =), only while Fotos is on screen;
     the menu items only show the shortcut. The slider is Polpo's `Slider`, restyled in index.css (`.grid-zoom`).
+- Cotizador data (stage 2, 2026-12-16; details in `docs/cotizador.md` → Built decisions): local `quotes.json` and
+  `rates.json` (main process `src/main/quotes.ts`, validated, atomic); numbers `<year>-<NNN>` from a never-reused
+  per-year counter; Vencido computed on read (only Enviado, from `sentAt`); 7 services, Boda with the example
+  template; client = list of people; the math in `src/shared/quote-math.ts` with `node --test` tests (`pnpm test`,
+  also in CI). Polpo gotchas found: Button has no `ghost` variant; `Input`/`InputNumber` put `className` on the
+  `<input>`, so wrap them to style the field; Menu needs `backdrop='transparent'` to avoid blurring the page.
 - Look: Cuarto oscuro and Cuarto claro, following macOS. Sizes in the UI use the `t-*` utilities, not `text-<size>`, because Polpo's `cn`
   drops `text-<size>` next to a text color. Buttons use `color='primary'` (bone): Polpo's default gray is invisible
   on this background. Destructive actions use the Figma Botón variant "Peligro": coral fill with ink text

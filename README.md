@@ -23,6 +23,8 @@ pnpm dev       # the app with hot reload
 pnpm build     # type check + build to out/
 pnpm start     # run the built app
 pnpm lint      # ESLint (polpo-eslint-config)
+pnpm test      # unit tests of the quote math and helpers (node --test, src/**/*.test.ts)
+pnpm seed:quotes  # dev only: writes 12 example quotes to the local quotes.json (--force replaces, --empty deletes)
 pnpm dist      # build + package for macOS: dist/Revelado-<version>-<arch>.dmg and .zip
 ```
 
@@ -93,18 +95,22 @@ src/
     publish.ts    versions of a photo, regeneration, publishing (signed URLs + Deploy Hook)
     snapshots.ts  snapshots.json: each changed document as it was at the last publication
     changes.ts    06 · Publicar: the changes since the last publication, Descartar and Deshacer
+    quotes.ts     the Cotizador's data: quotes.json and rates.json (validated, atomic writes)
     watermark.ts  the LN watermark tile (the only implementation; the site no longer has one)
   preload/    window.revelado: the only bridge (contextIsolation and sandbox on)
-  shared/     api.ts: types and IPC channels shared by both sides
+  shared/     api.ts: types and IPC channels shared by both sides; quote-math.ts (the quote calculation, pure),
+              quotes.ts (quote types, statuses, numbering), quote-templates.ts (the 7 services, Boda's template)
   renderer/   the interface (index.html with a strict CSP)
     src/pages      LibraryPage (01), PhotoDetailPage (02), InboxPage (03), SettingsPage (04)
-    src/quotes     the Cotizador (Cotizar in the rail): QuotesTitleBar, QuotesSidebar, QuotesApp
+    src/quotes     the Cotizador (Cotizar in the rail): QuotesTitleBar, QuotesSidebar, QuotesApp, QuoteList and
+                   QuoteInspector (01), RatesPage (11), costs/CostGroupsEditor (rubros and concepts, reused by
+                   the wizard)
     src/components rail/ (AppRail), TitleBar, ThemeButton, GridZoomControl, Sidebar, PhotoCard, StatusBadge, Inspector, EditForm and PhotoForm (shared by 01 and
                    02), dialogs (Dialog and its uses, PublishDialog for 06), ProgressPanel, WatermarkCard;
                    versions/ (02) and settings/ (04)
 ```
 
-`docs/` holds the specs of what is designed but not built yet (`cotizador.md`).
+`scripts/seed-quotes.ts` writes example quotes for development. `docs/` holds the specs of what is designed but not built yet (`cotizador.md`).
 
 ## Settings and secrets
 
@@ -122,6 +128,10 @@ Secrets are encrypted with Electron's `safeStorage`, whose key macOS keeps in th
 Storage"), and saved in `~/Library/Application Support/lina-revelado-app/secrets.json`; the rest goes to
 `settings.json` next to it. Secrets never reach the window: it only learns whether they are saved, plus the cloud
 name and the last digits of the API key.
+
+The Cotizador keeps its data in the same folder: `rates.json` (services, their rubros and concepts, defaults;
+created with the 7 services the first time) and `quotes.json` (the quotes and the per-year number counter). Both
+stay on this Mac: quotes are private business data and never go to Sanity.
 
 ## What it does
 
@@ -183,9 +193,20 @@ The screens follow the Figma file:
   palette in `index.css`). Photos and the watermark preview look the same in both; dialogs dim with the
   `--color-scrim` token (72 % / 50 %).
 - **Riel de apps:** a 60 px column at the far left switches between **Fotos** (everything above and below), **Cotizar**
-  (the Cotizador, quotes; for now only its frame and the "Todavía no hay presupuestos" empty state, see Next) and,
+  (the Cotizador, quotes; see below) and,
   at the bottom, **Ajustes** (04 · Configuración, global). Shortcuts: ⌘1, ⌘2 and ⌘, (also in the menu
   "Visualización"). Each part comes back as it was left while the app is open.
+- **Cotizador · Presupuestos (01):** the list of quotes with chips by status, search (client, number or service,
+  ⌘K), sort (Más recientes, Fecha del evento, Mayor total) and an inspector with the event, the price, what Lina
+  keeps and the activity. The sidebar counts by status and by service, and the month card shows how many quotes sent
+  this month were accepted. Statuses: Borrador, Enviado, Aceptado and Vencido (an Enviado past its validity, counted
+  from the day it was sent). With no quotes it shows "Todavía no hay presupuestos" (02). Creating and editing
+  quotes and the PDF come in the next stages.
+- **Cotizador · Tarifas (11):** the 7 services (Boda has example values; the others start empty), each with its
+  rubros and concepts (add, remove, duplicate, reorder by dragging or from the "···" menu; quantity, unit and value)
+  and its defaults (imprevistos, margen, anticipo, redondeo, validez), with the base cost and the suggested price.
+  Services can be renamed, duplicated and deleted (only when no quote uses them). "Guardar cambios" saves; leaving
+  with unsaved changes asks first. Changes only apply to new quotes.
 - **Zoom de cuadrícula:** a slider in the filters row of 01 sizes the photo cards (pequeño, medio, grande; ⌘+ / ⌘−).
   It sets the width of each card, so the grid fits as many columns as the window allows; the choice is saved.
 - **04 · Configuración:** the accounts and checks (with a "Verificación" panel and the plan usage), the watermark
@@ -212,9 +233,10 @@ The screens follow the Figma file:
 
 ## Next
 
-- **Cotizador** (designed 2026-12-16; the rail and its frame are built): quotes for Lina's sessions inside this app:
-  choose the service, client and event, costs, price, and a PDF to download or send by email or WhatsApp. Built in
-  stages, one PR each; next is stage 2 (data, the calculation, the list and Tarifas). Spec, calculation, statuses
+- **Cotizador** (designed 2026-12-16; stages 1 and 2 built: the rail, the data, the calculation, the list and
+  Tarifas): quotes for Lina's sessions inside this app: choose the service, client and event, costs, price, and a
+  PDF to download or send by email or WhatsApp. Built in stages, one PR each; next is stage 3 (the wizard 03–06).
+  Lina has to set her real rates in Tarifas. Spec, calculation, statuses
   and stages in [`docs/cotizador.md`](docs/cotizador.md).
 - Show the Vercel deployment's progress after publishing (see `.claude/CLAUDE.md` → Status for the options).
 - Try 06 · Publicar with real data: discarding, undoing, discarding a watermark change (regenerates) and

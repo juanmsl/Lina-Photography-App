@@ -1,48 +1,297 @@
 import { Button, Typography } from 'polpo/components';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { LuPlus } from 'react-icons/lu';
 
+import { quoteTotals } from '../../../shared/quote-math';
+import { clientName, type QuoteView, type Rates, type ServiceRates } from '../../../shared/quotes';
+import { api } from '../api';
+import { Dialog } from '../components/Dialog';
 import { QuoteIcon } from '../components/rail/QuoteIcon';
 
-import { QuotesSidebar } from './QuotesSidebar';
+import { QuoteInspector } from './QuoteInspector';
+import { QuoteList, type QuoteRow, type QuoteSort, type StatusFilter } from './QuoteList';
+import { QuotesSidebar, type QuotesPlace } from './QuotesSidebar';
+import { RatesPage } from './RatesPage';
+
+/** What the title bar needs to know: its search only works on the list. */
+export type QuotesMode = 'loading' | 'empty' | 'list' | 'rates';
+
+const STATUS_CRUMB: Record<StatusFilter, string> = {
+  all: 'Todos',
+  draft: 'Borradores',
+  sent: 'Enviados',
+  accepted: 'Aceptados',
+  expired: 'Vencidos',
+};
+
+const eventTime = (quote: QuoteView) => (quote.event.date ? new Date(quote.event.date).getTime() : Infinity);
+
+const SORTERS: Record<QuoteSort, (a: QuoteRow, b: QuoteRow) => number> = {
+  recent: (a, b) => b.quote.updatedAt.localeCompare(a.quote.updatedAt),
+  event: (a, b) => eventTime(a.quote) - eventTime(b.quote),
+  total: (a, b) => b.price - a.price,
+};
+
+const normalize = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLocaleLowerCase('es');
+
+/** Figma 02 · Presupuestos — primera vez. */
+const FirstTime = ({ onRates }: { onRates: () => void }) => (
+  <main className='flex min-w-0 flex-1 flex-col items-center justify-center px-8 pt-[1.625rem] pb-5'>
+    <div className='flex flex-col items-center gap-3 text-center'>
+      <div className='flex size-14 items-center justify-center rounded-[0.875rem] border border-border bg-raised text-gold'>
+        <QuoteIcon className='size-4' />
+      </div>
+      <div className='flex flex-col items-center pt-2'>
+        <Typography
+          variant='header1'
+          noPadding
+          className='font-title tracking-[-0.02em]'
+          style={{ fontSize: '2.25rem' }}
+        >
+          Todavía no hay presupuestos
+        </Typography>
+        <Typography variant='header3' noPadding className='font-serif text-gold italic' style={{ fontSize: '2rem' }}>
+          empieza por el tipo de sesión
+        </Typography>
+      </div>
+      <p className='w-[28.75rem] t-body text-ash' style={{ fontSize: '0.875rem' }}>
+        Cada servicio trae sus conceptos y tarifas de base. Ajustas lo que cambie para ese cliente y al final descargas
+        o envías el PDF.
+      </p>
+      <div className='flex gap-2.5 pt-3'>
+        <Button color='primary' variant='outlined' size='small' onClick={onRates}>
+          Revisar mis tarifas
+        </Button>
+        <Button color='accent' variant='solid' size='small' disabled>
+          <LuPlus /> Crear el primer presupuesto
+        </Button>
+      </div>
+    </div>
+  </main>
+);
+
+type Props = {
+  /** Cotizar is the part on screen: its data is read again each time it comes back. */
+  active: boolean;
+  /** The title bar's search ("Buscar por cliente o número…"). */
+  search: string;
+  onMode: (mode: QuotesMode) => void;
+};
 
 /**
- * Cotizar (the Cotizador, docs/cotizador.md). For now only its frame: the sidebar and "02 · Presupuestos — primera
- * vez", without data. Its actions arrive with the quotes (stage 2) and are shown disabled.
+ * Cotizar (the Cotizador, docs/cotizador.md): the list of quotes (01) or its first-time state (02), and Tarifas
+ * (11). Quotes and rates live in quotes.json and rates.json on this computer (src/main/quotes.ts).
  */
-export const QuotesApp = () => (
-  <>
-    <QuotesSidebar />
-    <main className='flex min-w-0 flex-1 flex-col items-center justify-center px-8 pt-[1.625rem] pb-5'>
-      <div className='flex flex-col items-center gap-3 text-center'>
-        <div className='flex size-14 items-center justify-center rounded-[0.875rem] border border-border bg-raised text-gold'>
-          <QuoteIcon className='size-4' />
-        </div>
-        <div className='flex flex-col items-center pt-2'>
-          <Typography
-            variant='header1'
-            noPadding
-            className='font-title tracking-[-0.02em]'
-            style={{ fontSize: '2.25rem' }}
-          >
-            Todavía no hay presupuestos
-          </Typography>
-          <Typography variant='header3' noPadding className='font-serif text-gold italic' style={{ fontSize: '2rem' }}>
-            empieza por el tipo de sesión
-          </Typography>
-        </div>
-        <p className='w-[28.75rem] t-body text-ash' style={{ fontSize: '0.875rem' }}>
-          Cada servicio trae sus conceptos y tarifas de base. Ajustas lo que cambie para ese cliente y al final
-          descargas o envías el PDF.
+export const QuotesApp = ({ active, search, onMode }: Props) => {
+  const [quotes, setQuotes] = useState<Array<QuoteView> | null>(null);
+  const [rates, setRates] = useState<Rates | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [place, setPlace] = useState<QuotesPlace>({ kind: 'list', status: 'all', serviceId: null });
+  const [sort, setSort] = useState<QuoteSort>('recent');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  // Tarifas: a draft of every service, saved with "Guardar cambios".
+  const [draft, setDraft] = useState<Array<ServiceRates> | null>(null);
+  const [serviceId, setServiceId] = useState('boda');
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [pending, setPending] = useState<QuotesPlace | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const [nextQuotes, nextRates] = await Promise.all([api.getQuotes(), api.getRates()]);
+
+      setQuotes(nextQuotes);
+      setRates(nextRates);
+      setLoadError(null);
+    } catch (error) {
+      setLoadError((error as Error).message);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (active) void load();
+  }, [active, load]);
+
+  const services = useMemo(() => rates?.services ?? [], [rates]);
+  const dirty = draft !== null && JSON.stringify(draft) !== JSON.stringify(services);
+
+  const rows = useMemo<Array<QuoteRow>>(
+    () => (quotes ?? []).map(quote => ({ quote, price: quoteTotals(quote.groups, quote.pricing).price })),
+    [quotes],
+  );
+
+  const list = place.kind === 'list' ? place : null;
+  const scope = useMemo(
+    () => (list?.serviceId ? rows.filter(row => row.quote.serviceId === list.serviceId) : rows),
+    [rows, list?.serviceId],
+  );
+  const shown = useMemo(() => {
+    const query = normalize(search.trim());
+    const status = list?.status ?? 'all';
+
+    return scope
+      .filter(row => status === 'all' || row.quote.status === status)
+      .filter(
+        row =>
+          !query ||
+          normalize(clientName(row.quote.client)).includes(query) ||
+          row.quote.number.includes(query) ||
+          normalize(row.quote.serviceName).includes(query),
+      )
+      .sort(SORTERS[sort]);
+  }, [scope, list?.status, search, sort]);
+
+  const selected = shown.find(row => row.quote.id === selectedId)?.quote ?? shown[0]?.quote ?? null;
+
+  let mode: QuotesMode = 'loading';
+
+  if (quotes && rates) mode = place.kind === 'rates' ? 'rates' : quotes.length ? 'list' : 'empty';
+
+  useEffect(() => onMode(mode), [mode, onMode]);
+
+  /** Goes to another part of the Cotizador; Tarifas with unsaved changes asks first. */
+  const go = (next: QuotesPlace) => {
+    if (place.kind === 'rates' && dirty) {
+      setPending(next);
+
+      return;
+    }
+
+    if (next.kind === 'rates') {
+      setDraft(services);
+      setSaveError(null);
+    } else {
+      setDraft(null);
+    }
+
+    setPlace(next);
+  };
+
+  const leave = () => {
+    const next = pending;
+
+    setPending(null);
+    setDraft(null);
+
+    if (next) setPlace(next);
+  };
+
+  const save = async (then?: () => void) => {
+    if (!draft) return;
+
+    setSaving(true);
+    setSaveError(null);
+
+    try {
+      const saved = await api.saveRates({ services: draft });
+
+      setRates(saved);
+      setDraft(saved.services);
+      then?.();
+    } catch (error) {
+      setSaveError((error as Error).message);
+      setPending(null);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const usage = useMemo(
+    () =>
+      rows.reduce<Record<string, number>>((acc, { quote }) => {
+        acc[quote.serviceId] = (acc[quote.serviceId] ?? 0) + 1;
+
+        return acc;
+      }, {}),
+    [rows],
+  );
+
+  let content;
+
+  if (loadError) {
+    content = (
+      <main className='flex flex-1 items-center justify-center px-8'>
+        <Typography variant='label' className='text-coral'>
+          No se pudieron leer los presupuestos: {loadError}
+        </Typography>
+      </main>
+    );
+  } else if (mode === 'loading') {
+    content = <main className='flex-1' />;
+  } else if (place.kind === 'rates' && draft) {
+    content = (
+      <RatesPage
+        services={draft}
+        setServices={setDraft}
+        selectedId={serviceId}
+        setSelectedId={setServiceId}
+        usage={usage}
+        dirty={dirty}
+        saving={saving}
+        error={saveError}
+        onSave={() => void save()}
+        onDiscard={() => setDraft(services)}
+      />
+    );
+  } else if (mode === 'empty') {
+    content = <FirstTime onRates={() => go({ kind: 'rates' })} />;
+  } else if (list) {
+    const service = services.find(s => s.id === list.serviceId);
+
+    content = (
+      <>
+        <QuoteList
+          scope={scope}
+          rows={shown}
+          total={rows.length}
+          crumb={service?.name ?? STATUS_CRUMB[list.status]}
+          status={list.status}
+          setStatus={status => go({ ...list, status })}
+          sort={sort}
+          setSort={setSort}
+          search={search.trim()}
+          selectedId={selected?.id ?? null}
+          onSelect={setSelectedId}
+          onRates={() => go({ kind: 'rates' })}
+        />
+        <QuoteInspector quote={selected} />
+      </>
+    );
+  }
+
+  return (
+    <>
+      <QuotesSidebar rows={rows} services={draft ?? services} place={place} onPlace={go} />
+      {content}
+      <Dialog
+        id='rates-unsaved'
+        title='Tienes cambios sin guardar'
+        voice='en tus tarifas'
+        isOpen={pending !== null}
+        onClose={() => setPending(null)}
+        actions={
+          <>
+            <Button color='primary' variant='text' size='small' onClick={() => setPending(null)}>
+              Seguir editando
+            </Button>
+            <Button color='primary' variant='outlined' size='small' onClick={leave}>
+              Descartar
+            </Button>
+            <Button color='accent' variant='solid' size='small' disabled={saving} onClick={() => void save(leave)}>
+              Guardar
+            </Button>
+          </>
+        }
+      >
+        <p className='t-body text-ash'>
+          Si sales sin guardar, Tarifas vuelve a como estaba. Los presupuestos que ya existen no cambian en ningún caso.
         </p>
-        <div className='flex gap-2.5 pt-3'>
-          <Button color='primary' variant='outlined' size='small' disabled>
-            Revisar mis tarifas
-          </Button>
-          <Button color='accent' variant='solid' size='small' disabled>
-            <LuPlus /> Crear el primer presupuesto
-          </Button>
-        </div>
-      </div>
-    </main>
-  </>
-);
+      </Dialog>
+    </>
+  );
+};
