@@ -32,10 +32,13 @@ import {
 import { edit, loadLibrary } from './library';
 import { setAppMenu } from './menu';
 import { getVersions, publish, regenerate, regenerateAll } from './publish';
+import { getQuotes, getRates, saveRates } from './quotes';
 import { checkSanity } from './sanity';
 import { forgetCloudinary, saveSettings, setGridZoom, settingsView } from './settings';
 import { checkForUpdates, installUpdate, openRelease, setAutoUpdate, startUpdater, updateStatus } from './updater';
 import { watermarkTileSvg } from './watermark';
+
+import type { Rates } from '../shared/quotes';
 
 /** The window's own background (Cuarto oscuro's or Cuarto claro's ink), so it never flashes the other one while loading. */
 const background = () => (nativeTheme.shouldUseDarkColors ? '#0a0a0b' : '#f2efea');
@@ -152,6 +155,9 @@ const registerIpc = () => {
     nativeTheme.themeSource = theme === 'light' ? 'light' : 'dark';
   });
   handle(CHANNELS.setGridZoom, (zoom: GridZoom) => setGridZoom(zoom));
+  handle(CHANNELS.getQuotes, getQuotes);
+  handle(CHANNELS.getRates, getRates);
+  handle(CHANNELS.saveRates, (rates: Rates) => saveRates(rates));
 
   handle(CHANNELS.getUpdateStatus, updateStatus);
   handle(CHANNELS.checkForUpdates, () => checkForUpdates(true));

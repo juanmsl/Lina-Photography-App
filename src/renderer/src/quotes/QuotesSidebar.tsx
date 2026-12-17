@@ -1,38 +1,49 @@
 import { cn } from 'polpo/helpers';
 
-type Item = { label: string; dot?: string };
+import { formatMoney } from '../../../shared/quote-math';
 
-/** The quote statuses (Figma "Estado de presupuesto"), each with its dot. */
-const STATUSES: Array<Item> = [
-  { label: 'Borradores', dot: 'bg-smoke' },
-  { label: 'Enviados', dot: 'bg-prussian' },
-  { label: 'Aceptados', dot: 'bg-gold' },
-  { label: 'Vencidos', dot: 'bg-smoke' },
+import { STATUS_DOT } from './StatusPill';
+import { monthName } from './format';
+
+import type { QuoteRow, StatusFilter } from './QuoteList';
+import type { ServiceRates } from '../../../shared/quotes';
+
+/** What the Cotizador shows: the list (all, by status or by service) or Tarifas. */
+export type QuotesPlace = { kind: 'list'; status: StatusFilter; serviceId: string | null } | { kind: 'rates' };
+
+const STATUSES: Array<{ id: Exclude<StatusFilter, 'all'>; label: string }> = [
+  { id: 'draft', label: 'Borradores' },
+  { id: 'sent', label: 'Enviados' },
+  { id: 'accepted', label: 'Aceptados' },
+  { id: 'expired', label: 'Vencidos' },
 ];
 
-const SERVICES: Array<Item> = [
-  { label: 'Boda' },
-  { label: 'Retrato' },
-  { label: 'Producto' },
-  { label: 'Arquitectura' },
-  { label: 'Moda' },
-];
+type NavItemProps = {
+  label: string;
+  count?: number;
+  dot?: string;
+  active?: boolean;
+  disabled?: boolean;
+  onClick?: () => void;
+};
 
-const BUSINESS: Array<Item> = [{ label: 'Tarifas' }, { label: 'Datos del PDF' }];
-
-/** Figma "Elemento de navegación": text, count and an optional status dot. Disabled until quotes exist. */
-const NavItem = ({ label, dot, active = false }: Item & { active?: boolean }) => (
+/** Figma "Elemento de navegación": text, count and an optional status dot. */
+const NavItem = ({ label, count, dot, active = false, disabled = false, onClick }: NavItemProps) => (
   <button
     type='button'
-    disabled
+    disabled={disabled}
+    onClick={onClick}
     aria-current={active ? 'page' : undefined}
-    className={cn('flex w-full items-center gap-2 rounded-md px-2.5 py-[0.4375rem] text-left', active && 'bg-raised')}
+    className={cn(
+      'flex w-full items-center gap-2 rounded-md px-2.5 py-[0.4375rem] text-left transition-colors',
+      active ? 'bg-raised' : !disabled && 'hover:bg-raised/60',
+    )}
   >
     {dot && <span className={cn('size-[0.4375rem] shrink-0 rounded-full', dot)} />}
     <span className={cn('min-w-0 flex-1 truncate t-label font-medium', active ? 'text-foreground' : 'text-ash')}>
       {label}
     </span>
-    <span className='font-code t-small text-smoke'>0</span>
+    {count !== undefined && <span className='font-code t-small text-smoke'>{count}</span>}
   </button>
 );
 
@@ -41,26 +52,97 @@ const Section = ({ label, first = false }: { label: string; first?: boolean }) =
 );
 
 /**
- * The Cotizador's sidebar (Figma 01/02): PRESUPUESTOS by status, POR SERVICIO and NEGOCIO. The month card at the
- * bottom comes with the quotes (stage 2); for now every count is 0.
+ * The month's card: quotes sent this month, how many of them were accepted ("cerrados") and what those add up to.
  */
-export const QuotesSidebar = () => (
-  <nav
-    aria-label='Presupuestos'
-    className='flex w-65 shrink-0 flex-col gap-0.5 overflow-y-auto border-r border-border bg-background-paper px-3 pt-[1.125rem] pb-4'
-  >
-    <Section label='Presupuestos' first />
-    <NavItem label='Todos' active />
-    {STATUSES.map(item => (
-      <NavItem key={item.label} {...item} />
-    ))}
-    <Section label='Por servicio' />
-    {SERVICES.map(item => (
-      <NavItem key={item.label} {...item} />
-    ))}
-    <Section label='Negocio' />
-    {BUSINESS.map(item => (
-      <NavItem key={item.label} {...item} />
-    ))}
-  </nav>
-);
+const MonthCard = ({ rows }: { rows: Array<QuoteRow> }) => {
+  const now = new Date();
+  const sent = rows.filter(({ quote }) => {
+    if (!quote.sentAt) return false;
+
+    const at = new Date(quote.sentAt);
+
+    return at.getFullYear() === now.getFullYear() && at.getMonth() === now.getMonth();
+  });
+  const accepted = sent.filter(({ quote }) => quote.status === 'accepted');
+  const share = sent.length ? accepted.length / sent.length : 0;
+
+  return (
+    <div className='flex flex-col gap-2 rounded-lg border border-border bg-background p-3'>
+      <div className='flex items-baseline justify-between'>
+        <span className='t-label font-medium text-foreground'>{monthName(now)}</span>
+        <span className='font-code t-small text-smoke'>{Math.round(share * 100)} % cerrados</span>
+      </div>
+      <div className='h-1 overflow-hidden rounded-sm bg-raised'>
+        <div className='h-full rounded-sm bg-gold' style={{ width: `${share * 100}%` }} />
+      </div>
+      <p className='font-code t-small text-smoke'>
+        {sent.length} {sent.length === 1 ? 'enviado' : 'enviados'} · {accepted.length}{' '}
+        {accepted.length === 1 ? 'aceptado' : 'aceptados'}
+        <br />
+        {formatMoney(accepted.reduce((sum, row) => sum + row.price, 0))} aceptados
+      </p>
+    </div>
+  );
+};
+
+type Props = {
+  rows: Array<QuoteRow>;
+  services: Array<ServiceRates>;
+  place: QuotesPlace;
+  onPlace: (place: QuotesPlace) => void;
+};
+
+/**
+ * The Cotizador's sidebar (Figma 01): PRESUPUESTOS by status, POR SERVICIO, NEGOCIO and the month's card. Datos
+ * del PDF arrives in stage 5.
+ */
+export const QuotesSidebar = ({ rows, services, place, onPlace }: Props) => {
+  const list = place.kind === 'list' ? place : null;
+  const byStatus = (status: StatusFilter) =>
+    status === 'all' ? rows.length : rows.filter(row => row.quote.status === status).length;
+
+  return (
+    <nav
+      aria-label='Presupuestos'
+      className='flex w-65 shrink-0 flex-col gap-0.5 overflow-y-auto border-r border-border bg-background-paper px-3 pt-[1.125rem] pb-4'
+    >
+      <Section label='Presupuestos' first />
+      <NavItem
+        label='Todos'
+        count={rows.length}
+        active={list?.status === 'all' && !list.serviceId}
+        onClick={() => onPlace({ kind: 'list', status: 'all', serviceId: null })}
+      />
+      {STATUSES.map(item => (
+        <NavItem
+          key={item.id}
+          label={item.label}
+          dot={item.id === 'expired' ? 'bg-smoke' : STATUS_DOT[item.id]}
+          count={byStatus(item.id)}
+          active={list?.status === item.id && !list.serviceId}
+          onClick={() => onPlace({ kind: 'list', status: item.id, serviceId: null })}
+        />
+      ))}
+      <Section label='Por servicio' />
+      {services.map(service => (
+        <NavItem
+          key={service.id}
+          label={service.name}
+          count={rows.filter(row => row.quote.serviceId === service.id).length}
+          active={list?.serviceId === service.id}
+          onClick={() => onPlace({ kind: 'list', status: 'all', serviceId: service.id })}
+        />
+      ))}
+      <Section label='Negocio' />
+      <NavItem
+        label='Tarifas'
+        count={services.length}
+        active={place.kind === 'rates'}
+        onClick={() => onPlace({ kind: 'rates' })}
+      />
+      <NavItem label='Datos del PDF' disabled />
+      <div className='min-h-4 flex-1' />
+      {rows.length > 0 && <MonthCard rows={rows} />}
+    </nav>
+  );
+};

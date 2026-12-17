@@ -17,6 +17,8 @@
     "start": "electron-vite preview",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
+    "test": "node --test \"src/**/*.test.ts\"",
+    "seed:quotes": "node scripts/seed-quotes.ts",
     "dist": "pnpm build && electron-builder --mac --publish never"
   },
   "devDependencies": {

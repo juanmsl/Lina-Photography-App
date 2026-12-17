@@ -1,6 +1,6 @@
 {
   "extends": "polpo-typescript-config/vite",
-  "include": ["electron.vite.config.ts", "src/**/*.ts", "src/**/*.tsx", "eslint.config.js"],
+  "include": ["electron.vite.config.ts", "src/**/*.ts", "src/**/*.tsx", "scripts/**/*.ts", "eslint.config.js"],
   "exclude": ["node_modules", "out"],
   "compilerOptions": {
     "rootDir": ".",

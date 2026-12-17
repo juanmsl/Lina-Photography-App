@@ -31,7 +31,7 @@ import { InboxPage } from './pages/InboxPage';
 import { LibraryPage } from './pages/LibraryPage';
 import { PhotoDetailPage } from './pages/PhotoDetailPage';
 import { SettingsPage } from './pages/SettingsPage';
-import { QuotesApp } from './quotes/QuotesApp';
+import { QuotesApp, type QuotesMode } from './quotes/QuotesApp';
 import { QuotesTitleBar } from './quotes/QuotesTitleBar';
 import { UpdateBanner } from './updates/UpdateBanner';
 
@@ -54,6 +54,8 @@ export const App = () => {
   const [lastApp, setLastApp] = useState<Exclude<AppPart, 'settings'>>('photos');
   const [gridZoom, setGridZoom] = useState<GridZoom>('medium');
   const [search, setSearch] = useState('');
+  const [quoteSearch, setQuoteSearch] = useState('');
+  const [quotesMode, setQuotesMode] = useState<QuotesMode>('loading');
   const [publishing, setPublishing] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null);
@@ -320,7 +322,7 @@ export const App = () => {
         style={{ '--card-w': `${GRID_CARD_WIDTH[gridZoom]}px` } as CSSProperties}
       >
         {part === 'quotes' ? (
-          <QuotesTitleBar />
+          <QuotesTitleBar search={quoteSearch} setSearch={setQuoteSearch} searchEnabled={quotesMode === 'list'} />
         ) : (
           <TitleBar
             settings={settings}
@@ -379,7 +381,7 @@ export const App = () => {
             />
           )}
           <div className={cn('flex min-w-0 flex-1', part !== 'quotes' && 'hidden')}>
-            <QuotesApp />
+            <QuotesApp active={part === 'quotes'} search={quoteSearch} onMode={setQuotesMode} />
           </div>
         </div>
         <ProgressPanel />

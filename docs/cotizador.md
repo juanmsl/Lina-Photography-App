@@ -136,10 +136,39 @@ open questions asked first.
    Revelado (see `.claude/CLAUDE.md` → Decisions → App rail and grid zoom), and Cotizar as a skeleton: its title
    bar, its sidebar (counts at 0, no month card) and 02's empty state, with every action disabled
    (`src/renderer/src/quotes/`).
-2. Data layer in the main process (quotes, rates, numbering, statuses) and the math module; 01, 02 and 11 · Tarifas.
+2. **Built (2026-12-16, `feat/quotes-data`).** Data layer in the main process (`src/main/quotes.ts`: `quotes.json`
+   and `rates.json`), the math module (`src/shared/quote-math.ts`, tested with the Boda example), types, statuses and
+   numbering (`src/shared/quotes.ts`), the 7 services (`src/shared/quote-templates.ts`), and the screens 01 · Presupuestos,
+   02 · Primera vez and 11 · Tarifas. "Nuevo presupuesto", "Seguir editando", "Descargar PDF" and "Crear el primer
+   presupuesto" stay disabled until stages 3–4. See Built decisions (stage 2) below.
 3. The wizard 03–06 with the live inspector; drafts saved on every change.
 4. The PDF (07), saving it, statuses, 09 and 10.
 5. Sending (08 email, WhatsApp), 12 · Datos del PDF and the reminders.
+
+## Built decisions (stage 2, Juan, 2026-12-16)
+
+- **Storage:** `quotes.json` (`{ quotes, counters }`) and `rates.json` (`{ services }`) in the app data folder,
+  written atomically (temp file + rename, mode 600). The main process validates what it saves.
+- **Numbering:** `counters` keeps the last number per year (`{"2026": 14}`); the year is the quote's creation year
+  and a number is never reused, even after deleting a quote.
+- **Statuses:** stored as draft, sent or accepted; **Vencido is computed on read**: only an Enviado expires, when
+  `sentAt + validez` has passed. Drafts never expire.
+- **Services:** all 7 exist from the start (Boda, Retrato, Moda, Producto, Arquitectura, Paisaje, Naturaleza), each
+  with its card gradient and shown in the sidebar with its count. Boda has the template above; the others are empty
+  with Boda's defaults (5 %, 30 %, 50 %, a 100.000, 30 días). A service can be renamed, duplicated ("X (copia)") or
+  deleted when no quote uses it (the main process refuses otherwise). A quote keeps its service's name, so renaming
+  never changes existing quotes.
+- **Client:** a list of people `{ firstName, lastName }`. The list shows full names ("Ana Gómez & Luis Pardo"), the
+  inspector first names ("Ana & Luis"); a company is one entry with no last name.
+- **Month card:** quotes sent this month (accepted later included); "cerrados" = accepted ÷ sent, and the amount is
+  the sum of the accepted ones.
+- **Sort:** Más recientes (last change), Fecha del evento, Mayor total.
+- **Tarifas:** edits a draft of every service; "Guardar cambios" saves all of it, "Descartar" drops it, and leaving
+  with changes asks (Seguir editando / Descartar / Guardar). The rubro and concept editor
+  (`quotes/costs/CostGroupsEditor.tsx`) is shared with the wizard's Costos step.
+- **Discount** is subtracted before rounding, as in Calculation.
+- **Tests:** `pnpm test` (`node --test`, also in the Checks workflow). **Seed:** `pnpm seed:quotes` writes 12
+  example quotes to the local `quotes.json` (dev only).
 
 ## Open questions
 
