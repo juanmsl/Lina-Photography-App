@@ -108,17 +108,17 @@ respaldo (alquiler 350.000, desgaste 200.000, respaldo 80.000), Postproducción 
 15.000, galería 120.000), Entregables (álbum 1.200.000, impresiones 10 × 35.000, caja con USB 150.000). **These
 values are examples, not Lina's rates:** she has to set the real ones. The other services have no concepts yet.
 
-## Proposed implementation (Claude's proposal; confirm with Juan before building)
+## Implementation (proposed before stage 1; all built, see the Built decisions for what changed)
 
 - **Storage:** local, like the rest of the app data: `quotes.json` and `rates.json` in
   `~/Library/Application Support/lina-revelado-app/`, saved PDFs in the folder chosen in Datos del PDF (default
   `~/Documents/Lina Nieto/Propuestas`). Quotes are private business data, so they do not go to Sanity. The design
-  says "Guardado en este equipo"; a backup is the "Exportar" in Ajustes.
+  says "Guardado en este equipo"; a backup "Exportar" is still an open question.
 - **PDF:** rendered in the main process with Electron's `webContents.printToPDF` from a hidden window that loads a
-  print page of the renderer (same React, fonts bundled), A4, no new dependencies. Both themes come from the same
-  CSS variables.
+  print page of the renderer (same React, fonts bundled), one page A4 wide and as tall as its content (stage 4), no
+  new dependencies. Both themes come from the same CSS variables.
 - **Email (built in stage 5):** send through Resend from `contacto@linanieto.com` (the same domain the site's quote form uses) with the
-  PDF attached. Needs a new secret in Ajustes (Resend API key), kept like the others (`safeStorage`) and never sent
+  PDF attached. Needs a new secret (Resend API key, pasted in 12 · Datos del PDF, not Ajustes), kept like the others (`safeStorage`) and never sent
   to the window. Alternative without a secret: open the Mail app with a `mailto:` draft and reveal the PDF in Finder
   (mailto cannot attach files).
 - **WhatsApp:** `shell.openExternal('https://wa.me/<number>?text=<message>')` and reveal the PDF in Finder to attach
@@ -132,23 +132,23 @@ values are examples, not Lina's rates:** she has to set the real ones. The other
 Juan's plan (2026-12-16): one PR per stage, each started only after the previous one is merged, with the stage's
 open questions asked first.
 
-1. **Built (2026-12-16, `feat/app-rail`).** App rail, global Ajustes, gear out of the title bar, grid zoom in
+1. **Built (2026-12-16, `feat/app-rail`, merged as #36).** App rail, global Ajustes, gear out of the title bar, grid zoom in
    Revelado (see `.claude/CLAUDE.md` → Decisions → App rail and grid zoom), and Cotizar as a skeleton: its title
    bar, its sidebar (counts at 0, no month card) and 02's empty state, with every action disabled
    (`src/renderer/src/quotes/`).
-2. **Built (2026-12-16, `feat/quotes-data`).** Data layer in the main process (`src/main/quotes.ts`: `quotes.json`
+2. **Built (2026-12-16, `feat/quotes-data`, merged as #37).** Data layer in the main process (`src/main/quotes.ts`: `quotes.json`
    and `rates.json`), the math module (`src/shared/quote-math.ts`, tested with the Boda example), types, statuses and
    numbering (`src/shared/quotes.ts`), the 7 services (`src/shared/quote-templates.ts`), and the screens 01 · Presupuestos,
    02 · Primera vez and 11 · Tarifas. "Nuevo presupuesto", "Seguir editando", "Descargar PDF" and "Crear el primer
    presupuesto" stay disabled until stages 3–4. See Built decisions (stage 2) below.
-3. **Built (2026-12-16, `feat/quote-wizard`).** The wizard 03–06 with the live inspector
+3. **Built (2026-12-16, `feat/quote-wizard`, merged as #38).** The wizard 03–06 with the live inspector
    (`src/renderer/src/quotes/wizard/`), drafts created, saved, reopened and deleted through the main process
    (`createQuote`, `saveQuote`, `deleteQuote`), ⌘N. See Built decisions (stage 3) below.
-4. **Built (2026-12-16, `feat/quote-pdf`).** Step 5 · PDF (07) with a live preview and its options, the proposal
+4. **Built (2026-12-16, `feat/quote-pdf`, merged as #39).** Step 5 · PDF (07) with a live preview and its options, the proposal
    document (`quotes/proposal/`), saving it with a native dialog (`src/main/proposal-pdf.ts`), Enviado, 09 · PDF
    listo, 10 · detalle (Marcar aceptado, Editar, Duplicar, payments, activity) and the PDF texts in Tarifas. See
    Built decisions (stage 4) below.
-5. **Built (2026-12-16, `feat/quote-sending`).** 08 · Enviar por correo (Resend), WhatsApp, 09 · Propuesta enviada,
+5. **Built (2026-12-16, `feat/quote-sending`, merged as #40).** 08 · Enviar por correo (Resend), WhatsApp, 09 · Propuesta enviada,
    12 · Datos del PDF, the follow-up reminders and deleting a payment. See Built decisions (stage 5) below.
 
 ## Built decisions (stage 2, Juan, 2026-12-16)
@@ -219,14 +219,14 @@ open questions asked first.
   proportion to each concept's cost, adding up exactly), Condiciones, Espacio para firmar, Nombre del archivo
   (default `Propuesta-2026-014-Ana-y-Luis.pdf`). The bar says "A4 · 1 página". IVA and discount show in "Inversión
   total"; the deposit stays on the price before IVA, and the payments line says ", más IVA" when it applies.
-- **Studio data** (name, signer, email contacto@linanieto.com, Instagram, place) are fixed in `shared/proposal.ts`
-  until 12 · Datos del PDF (stage 5).
+- **Studio data** (name, signer, email contacto@linanieto.com, Instagram, place) were fixed in `shared/proposal.ts`;
+  since stage 5 they come from 12 · Datos del PDF.
 - **Enviado:** saving the PDF of a draft makes it Enviado (`sentAt`, step 5, activity "PDF descargado"); the expiry
   counts from then. Saving again ("Descargar PDF" in 01, "Descargar de nuevo" in 10) only adds "PDF descargado de
   nuevo".
 - **09 · PDF listo** (no email yet): "PDF listo / para Ana & Luis", where it was saved, size, when, status and expiry;
   Abrir la carpeta, Ver el presupuesto, Volver a presupuestos. WhatsApp, Enviar por correo and Reenviar are shown
-  disabled until stage 5.
+  disabled until stage 5 (now 09 · Propuesta enviada, see stage 5).
 - **10 · detalle:** opened from 01's inspector ("Ver el presupuesto", non-drafts) or from 09. Duplicar (new draft
   and number, everything but status, dates, payments and activity; "Duplicado de 2026-014"; opens at step 2),
   Editar (asks, back to Borrador with the same number, opens at step 5, "Volvió a borrador"), Marcar aceptado

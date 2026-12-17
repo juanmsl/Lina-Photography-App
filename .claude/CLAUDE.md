@@ -20,7 +20,8 @@ the content of https://linanieto.com, whose repo is `lina-nieto` (github.com/jua
   versions, watermark, publishing with its review dialog, packaging, deleting and moving photos, gallery order,
   EXIF on import, multi-select, new projects and categories, the "Cambió" state, the unpublished-changes count,
   automatic updates, the light theme and the photo detail page (PRs #1–#27).
-- Latest release: v0.3.0 (#26). It predates 06 · Publicar (#27), which ships in the next release.
+- Latest release: v0.4.0 (2026-12-10, signed and notarized, electron-updater). Everything merged after it (the app
+  rail, the grid zoom and the whole Cotizador, #36–#40) ships in the next release.
 - Tried for real (2026-12-07, macOS, real accounts): settings, checks, library, editing, import, upload to a
   project, versions, unsigned package, deleting a photo (a test photo that was Macro's cover), moving a photo
   between projects and reordering a gallery (both projects came back identical).
@@ -58,8 +59,8 @@ the content of https://linanieto.com, whose repo is `lina-nieto` (github.com/jua
   was published: electron-builder skips signing in `pull_request` events. Fixed with `CSC_FOR_PULL_REQUEST`
   (`fix/release-signing`), plus a manual run of "Publish release" on main to publish v0.4.0 without a new version.
   v0.4.0's changelog also lists #31. Updates moved to electron-updater (2026-12-10, `feat/electron-updater`; see
-  Decisions → Updates). Release order: the next release (v0.4.0) carries both; check it opens with a double click
-  and that v0.3.0 updates to it, then that v0.4.0 updates to the next one through Squirrel.
+  Decisions → Updates). v0.4.0 was published on 2026-12-10 with both. Still to check with the next release: that v0.4.0
+  updates to it through Squirrel.
 - Designed 2026-12-16: the app rail (Revelado and the Cotizador in one app), the grid zoom and the Cotizador.
   Built in 5 stages, one PR each (Juan's plan, 2026-12-16; see `docs/cotizador.md` → Stages). Stage 1 (rail, global
   Ajustes, grid zoom, Cotizar skeleton) built 2026-12-16 on `feat/app-rail` (see Decisions → App rail and grid zoom).
@@ -81,12 +82,12 @@ the content of https://linanieto.com, whose repo is `lina-nieto` (github.com/jua
   native save dialog (its Guardar only works with the app in front): saving a real PDF (one page, 596 × 740 pt),
   09, 10, a payment, Marcar aceptado and Volver a enviado, Editar (back to draft), Duplicar, Tarifas' PDF texts and
   the dark PDF theme. Merged as #39. Stage 5 (08 email with Resend, WhatsApp, 09 · Propuesta enviada, 12 · Datos del
-  PDF, follow-up reminders, deleting a payment) built 2026-12-16 on `feat/quote-sending` (see `docs/cotizador.md` →
+  PDF, follow-up reminders, deleting a payment) built 2026-12-16 on `feat/quote-sending`, merged as #40 (see `docs/cotizador.md` →
   Built decisions (stage 5)). Checked over CDP in both themes: 12 (editing, saving, numbering forward only, the
   Conectar dialog with a bad key and with a fake `re_` key stored encrypted, then Desconectar), 08 connected and not
   (no email sent), 09 after an email (state written by hand in quotes.json), its reminder switch, 10 (Reenviar,
   reminder menu, deleting a payment) and a reminder firing at start. Not tried, on purpose (Juan tests them): a
-  real email and opening WhatsApp; also not tried: clicking the notification.
+  real email and opening WhatsApp; also not tried: clicking the notification. All 5 stages are merged.
 - Open questions: what the site shows for a category
   without projects; whether 03 should also add photos at the start of a gallery; the Figma items with no backing
   yet (Strict transformations and API key rows in Verificación, "Las fotos nuevas llegan con marca", the Versiones
