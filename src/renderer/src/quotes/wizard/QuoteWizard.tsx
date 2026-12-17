@@ -19,6 +19,7 @@ import {
 } from '../../../../shared/quotes';
 import { api } from '../../api';
 import { Dialog } from '../../components/Dialog';
+import { EmailDialog } from '../EmailDialog';
 import { formatEventDate, plural, savedAgo } from '../format';
 import { Breadcrumb, PageTitle } from '../parts';
 
@@ -61,8 +62,10 @@ type Props = {
   onExit: (quoteId: string | null) => void;
   /** "Editar la plantilla en Tarifas". */
   onRates: () => void;
-  /** "Descargar PDF" saved it: the quote is Enviado now (09). */
+  /** "Descargar PDF", "Enviar propuesta" or WhatsApp: the quote is Enviado now (09). */
   onSent: (saved: SavedPdf) => void;
+  /** 08's "Ir a Datos del PDF" when the email is not connected. */
+  onStudio: () => void;
 };
 
 /**
@@ -70,7 +73,8 @@ type Props = {
  * with its number, when step 1 continues; from then on every change is saved a moment later, so leaving keeps it.
  * "Descargar PDF" saves the proposal where Lina chooses and the quote becomes Enviado.
  */
-export const QuoteWizard = ({ services, initial, onExit, onRates, onSent }: Props) => {
+export const QuoteWizard = ({ services, initial, onExit, onRates, onSent, onStudio }: Props) => {
+  const [emailing, setEmailing] = useState(false);
   const [quote, setQuote] = useState<Quote | null>(() => (initial ? toQuote(initial) : null));
   const [step, setStep] = useState(() => (initial ? Math.min(initial.step ?? OLD_DRAFT_STEP, LAST_STEP) : 1));
   const [pick, setPick] = useState<string | null>(() => {
@@ -211,6 +215,22 @@ export const QuoteWizard = ({ services, initial, onExit, onRates, onSent }: Prop
     }
   };
 
+  /** "WhatsApp": saves what is pending, then the main process saves the PDF and opens WhatsApp. */
+  const whatsapp = async () => {
+    if (!quote) return;
+
+    setBusy(true);
+
+    try {
+      await flush();
+      onSent(await api.whatsappQuote(quote.id));
+    } catch (error) {
+      setSaveError(`No se pudo abrir WhatsApp: ${(error as Error).message}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const wedding = quote ? isWedding(quote) : false;
   const totals = quote ? quoteTotals(quote.groups, quote.pricing) : null;
   const named = quote ? hasClientName(quote.client) : false;
@@ -331,17 +351,15 @@ export const QuoteWizard = ({ services, initial, onExit, onRates, onSent }: Prop
       </ActionBar>
     );
   } else {
-    const later = 'Llega en la próxima versión.';
-
     body = <PdfStep quote={quote} />;
     inspector = <PdfInspector quote={quote} onChange={pdf => update({ ...quote, pdf })} />;
     bar = (
       <ActionBar title={pdfFileName(quote)} detail='A4 · 1 página'>
         {back}
-        <Button color='primary' variant='outlined' size='small' disabled title={later}>
+        <Button color='primary' variant='outlined' size='small' disabled={busy} onClick={() => void whatsapp()}>
           WhatsApp
         </Button>
-        <Button color='primary' variant='outlined' size='small' disabled title={later}>
+        <Button color='primary' variant='outlined' size='small' disabled={busy} onClick={() => setEmailing(true)}>
           Enviar por correo
         </Button>
         <Button color='accent' variant='solid' size='small' disabled={busy} onClick={() => void download()}>
@@ -397,6 +415,19 @@ export const QuoteWizard = ({ services, initial, onExit, onRates, onSent }: Prop
           costos y el precio que ajustaste en este borrador se pierden; el cliente y el evento se quedan.
         </p>
       </Dialog>
+      <EmailDialog
+        quote={emailing ? quote : null}
+        onClose={() => setEmailing(false)}
+        beforeSend={flush}
+        onSent={saved => {
+          setEmailing(false);
+          onSent(saved);
+        }}
+        onStudio={() => {
+          setEmailing(false);
+          void flush().then(onStudio);
+        }}
+      />
     </>
   );
 };

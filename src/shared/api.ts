@@ -4,7 +4,7 @@
  * (signed thumbnail URLs, check results, content).
  */
 
-import type { Quote, QuotePayment, QuoteView, Rates } from './quotes';
+import type { Quote, QuotePayment, QuoteView, Rates, StudioSettings, StudioView } from './quotes';
 
 /** Settings shown in Configuración. Secrets appear only as "saved or not" plus a masked hint. */
 export type SettingsView = {
@@ -54,6 +54,12 @@ export type AppPart = 'photos' | 'quotes' | 'settings';
 /** What the app menu asks the window to do (its shortcuts: ⌘1, ⌘2, ⌘,, ⌘N and ⌘+ / ⌘−). */
 /** What "Descargar PDF" answers: the quote after saving, where the file went and its size in bytes. */
 export type SavedPdf = { quote: QuoteView; path: string; size: number };
+
+/** A proposal's PDF printed for sending (08, WhatsApp). */
+export type PreparedPdf = { path: string; size: number; fileName: string };
+
+/** 08 · Enviar por correo as Lina leaves it. */
+export type EmailDraft = { to: string; subject: string; message: string };
 
 export type MenuCommand = AppPart | 'zoomIn' | 'zoomOut' | 'newQuote';
 
@@ -407,6 +413,22 @@ export type ReveladoApi = {
   reopenQuote: (id: string) => Promise<QuoteView>;
   duplicateQuote: (id: string) => Promise<QuoteView>;
   addPayment: (id: string, payment: Omit<QuotePayment, 'id'>) => Promise<QuoteView>;
+  /** Deletes a payment registered by mistake. */
+  deletePayment: (id: string, paymentId: string) => Promise<QuoteView>;
+  /** "Enviar propuesta" (08): emails the PDF with Resend and marks a draft as Enviado. */
+  emailQuote: (id: string, draft: EmailDraft) => Promise<SavedPdf>;
+  /** "WhatsApp": saves the PDF, opens WhatsApp with the message and shows the PDF in Finder. */
+  whatsappQuote: (id: string) => Promise<SavedPdf>;
+  /** "Recordarme hacer seguimiento" on or off. */
+  setFollowUp: (id: string, on: boolean) => Promise<QuoteView>;
+  /** 12 · Datos del PDF. */
+  getStudio: () => Promise<StudioView>;
+  saveStudio: (studio: StudioSettings & { nextNumber?: number }) => Promise<StudioView>;
+  /** "Carpeta de guardado": a folder picker; null when cancelled. */
+  chooseStudioFolder: () => Promise<string | null>;
+  /** "Conectar": saves the Resend key (encrypted; it never comes back to the window). */
+  connectEmail: (key: string) => Promise<StudioView>;
+  disconnectEmail: () => Promise<StudioView>;
 
   /** Subscribes to progress messages; returns the unsubscribe function. */
   onProgress: (listener: (progress: Progress) => void) => () => void;
@@ -414,6 +436,10 @@ export type ReveladoApi = {
   onUpdateStatus: (listener: (status: UpdateStatus) => void) => () => void;
   /** Subscribes to the app menu's commands; returns the unsubscribe function. */
   onMenuCommand: (listener: (command: MenuCommand) => void) => () => void;
+  /** A follow-up reminder was clicked: open that quote. */
+  onOpenQuote: (listener: (id: string) => void) => () => void;
+  /** Quotes changed in the main process (a reminder was noted): read them again. */
+  onQuotesChanged: (listener: (at: number) => void) => () => void;
 };
 
 export const CHANNELS = {
@@ -468,7 +494,18 @@ export const CHANNELS = {
   reopenQuote: 'quotes:reopen',
   duplicateQuote: 'quotes:duplicate',
   addPayment: 'quotes:add-payment',
+  deletePayment: 'quotes:delete-payment',
+  emailQuote: 'quotes:email',
+  whatsappQuote: 'quotes:whatsapp',
+  setFollowUp: 'quotes:follow-up',
+  getStudio: 'studio:get',
+  saveStudio: 'studio:save',
+  chooseStudioFolder: 'studio:choose-folder',
+  connectEmail: 'studio:connect-email',
+  disconnectEmail: 'studio:disconnect-email',
   onProgress: 'progress',
   onUpdateStatus: 'update:changed',
   onMenuCommand: 'menu:command',
+  onOpenQuote: 'quotes:open',
+  onQuotesChanged: 'quotes:changed',
 } as const satisfies Record<keyof ReveladoApi, string>;

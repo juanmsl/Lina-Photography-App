@@ -9,6 +9,8 @@ type Props = {
   title: string;
   /** Instrument Serif line under the title, in gold. */
   voice?: string;
+  /** A Geist Mono line under the title ("Sale desde contacto@linanieto.com con el PDF adjunto."). */
+  note?: string;
   isOpen: boolean;
   onClose: () => void;
   error?: string | null;
@@ -22,7 +24,7 @@ type Props = {
  * bottom right. Only the buttons or Escape close it: Polpo's Select menus live outside the modal, so a click on
  * one would count as a click outside.
  */
-export const Dialog = ({ id, title, voice, isOpen, onClose, error, actions, children }: Props) => {
+export const Dialog = ({ id, title, voice, note, isOpen, onClose, error, actions, children }: Props) => {
   const scrim = useScrim();
 
   return (
@@ -46,6 +48,7 @@ export const Dialog = ({ id, title, voice, isOpen, onClose, error, actions, chil
             {title}
           </Typography>
           {voice && <span className='font-serif text-[1.25rem] text-gold italic'>{voice}</span>}
+          {note && <span className='font-code t-small text-smoke'>{note}</span>}
         </div>
         {children}
         {error && (

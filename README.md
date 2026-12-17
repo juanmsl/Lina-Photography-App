@@ -96,7 +96,10 @@ src/
     snapshots.ts  snapshots.json: each changed document as it was at the last publication
     changes.ts    06 · Publicar: the changes since the last publication, Descartar and Deshacer
     quotes.ts     the Cotizador's data: quotes.json and rates.json (validated, atomic writes)
-    proposal-pdf.ts the proposal PDF: renders it in a hidden window, asks where to save it, shows it in Finder
+    proposal-pdf.ts the proposal PDF: renders it in a hidden window, saves it (asking where, or in the folder of
+                  12 when sending), emails it with Resend, opens WhatsApp, shows it in Finder
+    studio.ts     12 · Datos del PDF: the studio settings, numbering and the Resend connection
+    reminders.ts  follow-up reminders: macOS notifications for quotes still Enviado
     watermark.ts  the LN watermark tile (the only implementation; the site no longer has one)
   preload/    window.revelado: the only bridge (contextIsolation and sandbox on)
   shared/     api.ts: types and IPC channels shared by both sides; quote-math.ts (the quote calculation, pure),
@@ -108,7 +111,7 @@ src/
                    QuoteInspector (01), RatesPage (11), costs/CostGroupsEditor (rubros and concepts, shared by
                    Tarifas and the wizard), wizard/ (QuoteWizard with autosave, WizardSidebar and one file per
                    step with its inspector: ServiceStep, ClientStep, CostsStep, PriceStep, PdfStep), SentPage (09),
-                   QuoteDetail (10, payments), proposal/ (ProposalDocument, its preview and the print page)
+                   QuoteDetail (10, payments), EmailDialog (08), StudioPage (12), useStudio, proposal/ (ProposalDocument, its preview and the print page)
     src/components rail/ (AppRail), TitleBar, ThemeButton, GridZoomControl, Sidebar, PhotoCard, StatusBadge, Inspector, EditForm and PhotoForm (shared by 01 and
                    02), dialogs (Dialog and its uses, PublishDialog for 06), ProgressPanel, WatermarkCard;
                    versions/ (02) and settings/ (04)
@@ -127,6 +130,10 @@ Configuración asks for:
 
 - **Deploy Hook** of Vercel (lina-photography-portfolio → Settings → Git → Deploy Hooks, branch `main`), for
   "Publicar". Anyone with its URL can deploy the site, so it is a secret too.
+
+The Cotizador's 12 · Datos del PDF → Envío asks for a **Resend API key** to email proposals from
+contacto@linanieto.com (resend.com → API Keys; better one made only for Revelado, with sending access to
+linanieto.com). It is stored like the other secrets.
 
 Secrets are encrypted with Electron's `safeStorage`, whose key macOS keeps in the Keychain ("lina-revelado-app Safe
 Storage"), and saved in `~/Library/Application Support/lina-revelado-app/secrets.json`; the rest goes to
@@ -216,9 +223,17 @@ The screens follow the Figma file:
   costs and the price). 5 PDF (07) shows the proposal as the client gets it, with its options (light or dark,
   price per concept, conditions, signature, file name); "Descargar PDF" asks where to save it (one page, A4 wide,
   as tall as needed; by default in Documentos/Lina Nieto/Propuestas) and the quote becomes Enviado.
-- **Cotizador · PDF listo (09) and detalle (10):** after saving, 09 says where it went. 10 shows the proposal,
-  Descargar de nuevo, Abrir la carpeta, Duplicar, Editar (back to draft, same number), Marcar aceptado (undo from
-  ···), the money (anticipo pendiente/pagado, saldo, what Lina keeps), "Registrar un pago" and the activity.
+- **Cotizador · Enviar (08, WhatsApp):** from step 5 (and "Reenviar" in 10), "Enviar por correo" emails the PDF from
+  contacto@linanieto.com with Resend (Para, Asunto and Mensaje written for the client, editable); "WhatsApp" opens the
+  client's chat with the message and shows the PDF in Finder to attach. Both save the PDF in the folder of 12 and
+  make the quote Enviado.
+- **Cotizador · Propuesta enviada (09) and detalle (10):** 09 says to whom it went (or where the PDF was saved) and
+  sets a follow-up reminder a week later: a macOS notification if the client has not answered (only while the app is
+  open). 10 shows the proposal, Descargar de nuevo, Reenviar, WhatsApp, Abrir la carpeta, Duplicar, Editar (back to
+  draft, same number), Marcar aceptado (undo from ···), the money (anticipo pendiente/pagado, saldo, what Lina
+  keeps), the payments (registered and deleted) and the activity with the coming reminder.
+- **Cotizador · Datos del PDF (12):** Lina's name, email, WhatsApp and Instagram in every PDF, the default theme, the
+  next quote number, the folder for PDFs, the Resend connection and the WhatsApp message, with a preview.
 - **Cotizador · Tarifas (11):** the 7 services (Boda has example values; the others start empty), each with its
   rubros and concepts (add, remove, duplicate, reorder by dragging or from the "···" menu; quantity, unit and value)
   and its defaults (imprevistos, margen, anticipo, redondeo, validez), with the base cost and the suggested price.
@@ -251,11 +266,10 @@ The screens follow the Figma file:
 
 ## Next
 
-- **Cotizador** (designed 2026-12-16; stages 1–4 built: the rail, the data, the calculation, the list, Tarifas, the
-  wizard, the PDF, 09 and 10): quotes for Lina's sessions inside this app. Built in stages, one PR each; next is
-  stage 5 (sending by email (08) and WhatsApp, 12 · Datos del PDF, the reminders).
-  Lina has to set her real rates in Tarifas. Spec, calculation, statuses
-  and stages in [`docs/cotizador.md`](docs/cotizador.md).
+- **Cotizador** (designed 2026-12-16; all 5 stages built): Juan tries a real email through Resend (with a key made
+  for Revelado) and WhatsApp; Lina sets her real rates in Tarifas and her details in Datos del PDF. Open: a backup
+  "Exportar", the LN monogram in the PDF, quotes on more than one Mac. Spec, calculation, statuses and stages in
+  [`docs/cotizador.md`](docs/cotizador.md).
 - Show the Vercel deployment's progress after publishing (see `.claude/CLAUDE.md` → Status for the options).
 - Try 06 · Publicar with real data: discarding, undoing, discarding a watermark change (regenerates) and
   publishing from the dialog.

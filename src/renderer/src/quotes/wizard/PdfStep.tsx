@@ -14,7 +14,7 @@ export const PdfStep = ({ quote }: { quote: Quote }) => (
   </div>
 );
 
-const ToggleRow = ({
+export const ToggleRow = ({
   name,
   label,
   hint,

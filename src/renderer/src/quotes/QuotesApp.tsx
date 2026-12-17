@@ -8,16 +8,20 @@ import { api } from '../api';
 import { Dialog } from '../components/Dialog';
 import { QuoteIcon } from '../components/rail/QuoteIcon';
 
+import { EmailDialog } from './EmailDialog';
 import { QuoteDetail } from './QuoteDetail';
 import { QuoteInspector } from './QuoteInspector';
 import { QuoteList, type QuoteRow, type QuoteSort, type StatusFilter } from './QuoteList';
 import { QuotesSidebar, type QuotesPlace } from './QuotesSidebar';
 import { RatesPage } from './RatesPage';
 import { SentPage } from './SentPage';
+import { StudioPage } from './StudioPage';
 import { QuoteWizard } from './wizard/QuoteWizard';
 
+import type { SavedPdf } from '../../../shared/api';
+
 /** What the title bar needs to know: its search only works on the list. */
-export type QuotesMode = 'loading' | 'empty' | 'list' | 'rates' | 'wizard' | 'sent' | 'detail';
+export type QuotesMode = 'loading' | 'empty' | 'list' | 'rates' | 'studio' | 'wizard' | 'sent' | 'detail';
 
 const STATUS_CRUMB: Record<StatusFilter, string> = {
   all: 'Todos',
@@ -85,13 +89,15 @@ type Props = {
   onMode: (mode: QuotesMode) => void;
   /** Goes up by one on each "Nuevo presupuesto" or ⌘N: opens the wizard on a new quote. */
   newRequest: number;
+  /** A follow-up notification was clicked: open that quote (10). */
+  openRequest: { id: string; at: number } | null;
 };
 
 /**
  * Cotizar (the Cotizador, docs/cotizador.md): the list of quotes (01) or its first-time state (02), and Tarifas
  * (11). Quotes and rates live in quotes.json and rates.json on this computer (src/main/quotes.ts).
  */
-export const QuotesApp = ({ active, search, onMode, newRequest }: Props) => {
+export const QuotesApp = ({ active, search, onMode, newRequest, openRequest }: Props) => {
   const [quotes, setQuotes] = useState<Array<QuoteView> | null>(null);
   const [rates, setRates] = useState<Rates | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -109,6 +115,9 @@ export const QuotesApp = ({ active, search, onMode, newRequest }: Props) => {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [reopening, setReopening] = useState<QuoteView | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [studioDirty, setStudioDirty] = useState(false);
+  const [leavingStudio, setLeavingStudio] = useState<QuotesPlace | null>(null);
+  const [emailing, setEmailing] = useState<QuoteView | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -125,6 +134,9 @@ export const QuotesApp = ({ active, search, onMode, newRequest }: Props) => {
   useEffect(() => {
     if (active) void load();
   }, [active, load]);
+
+  // A reminder was noted in the main process: its activity changed.
+  useEffect(() => api.onQuotesChanged(() => void load()), [load]);
 
   const services = useMemo(() => rates?.services ?? [], [rates]);
   const dirty = draft !== null && JSON.stringify(draft) !== JSON.stringify(services);
@@ -174,6 +186,14 @@ export const QuotesApp = ({ active, search, onMode, newRequest }: Props) => {
       return;
     }
 
+    if (place.kind === 'studio' && studioDirty && next.kind !== 'studio') {
+      setLeavingStudio(next);
+
+      return;
+    }
+
+    if (next.kind !== 'studio') setStudioDirty(false);
+
     if (next.kind === 'rates') {
       setDraft(services);
       setSaveError(null);
@@ -195,6 +215,16 @@ export const QuotesApp = ({ active, search, onMode, newRequest }: Props) => {
 
     handled.current = newRequest;
     newQuote();
+  });
+
+  // A follow-up notification was clicked (App switched to Cotizar).
+  const opened = useRef(openRequest?.at ?? 0);
+
+  useEffect(() => {
+    if (!openRequest || openRequest.at === opened.current) return;
+
+    opened.current = openRequest.at;
+    void load().then(() => go({ kind: 'detail', quoteId: openRequest.id }));
   });
 
   const exitWizard = (quoteId: string | null) => {
@@ -225,6 +255,25 @@ export const QuotesApp = ({ active, search, onMode, newRequest }: Props) => {
     run(async () => {
       if (await api.saveQuotePdf(quote.id)) await load();
     });
+
+  const showSent = (saved: SavedPdf) => {
+    void load();
+    setSelectedId(saved.quote.id);
+    go({ kind: 'sent', quoteId: saved.quote.id, path: saved.path, size: saved.size });
+  };
+
+  const whatsapp = (quote: QuoteView) => run(async () => showSent(await api.whatsappQuote(quote.id)));
+
+  const setFollowUp = (quote: QuoteView, on: boolean) =>
+    run(async () => {
+      await api.setFollowUp(quote.id, on);
+      await load();
+    });
+
+  const deletePayment = async (quote: QuoteView, payment: QuotePayment) => {
+    await api.deletePayment(quote.id, payment.id);
+    await load();
+  };
 
   const reveal = (quote: QuoteView) => run(() => api.revealQuotePdf(quote.id));
 
@@ -332,10 +381,10 @@ export const QuotesApp = ({ active, search, onMode, newRequest }: Props) => {
         initial={quotes?.find(quote => quote.id === place.quoteId) ?? null}
         onExit={exitWizard}
         onRates={() => go({ kind: 'rates' })}
-        onSent={saved => {
+        onSent={showSent}
+        onStudio={() => {
           void load();
-          setSelectedId(saved.quote.id);
-          go({ kind: 'sent', quoteId: saved.quote.id, path: saved.path, size: saved.size });
+          go({ kind: 'studio' });
         }}
       />
     );
@@ -350,6 +399,7 @@ export const QuotesApp = ({ active, search, onMode, newRequest }: Props) => {
           onReveal={() => void reveal(placeQuote)}
           onView={() => go({ kind: 'detail', quoteId: placeQuote.id })}
           onBack={() => toList(placeQuote.id)}
+          onFollowUp={on => void setFollowUp(placeQuote, on)}
         />
       ) : (
         <QuoteDetail
@@ -362,6 +412,10 @@ export const QuotesApp = ({ active, search, onMode, newRequest }: Props) => {
           onDownload={() => void downloadPdf(placeQuote)}
           onReveal={() => void reveal(placeQuote)}
           onPayment={payment => addPayment(placeQuote, payment)}
+          onDeletePayment={payment => deletePayment(placeQuote, payment)}
+          onResend={() => setEmailing(placeQuote)}
+          onWhatsApp={() => void whatsapp(placeQuote)}
+          onFollowUp={on => void setFollowUp(placeQuote, on)}
         />
       );
   } else if (place.kind === 'rates' && draft) {
@@ -379,6 +433,8 @@ export const QuotesApp = ({ active, search, onMode, newRequest }: Props) => {
         onDiscard={() => setDraft(services)}
       />
     );
+  } else if (place.kind === 'studio') {
+    content = <StudioPage quotes={quotes ?? []} services={services} onDirty={setStudioDirty} />;
   } else if (mode === 'empty') {
     content = <FirstTime onRates={() => go({ kind: 'rates' })} onNew={newQuote} />;
   } else if (list) {
@@ -449,6 +505,49 @@ export const QuotesApp = ({ active, search, onMode, newRequest }: Props) => {
         <p className='t-body text-ash'>
           Si sales sin guardar, Tarifas vuelve a como estaba. Los presupuestos que ya existen no cambian en ningún caso.
         </p>
+      </Dialog>
+      <EmailDialog
+        quote={emailing}
+        onClose={() => setEmailing(null)}
+        onSent={saved => {
+          setEmailing(null);
+          showSent(saved);
+        }}
+        onStudio={() => {
+          setEmailing(null);
+          go({ kind: 'studio' });
+        }}
+      />
+      <Dialog
+        id='studio-unsaved'
+        title='Tienes cambios sin guardar'
+        voice='en los datos del PDF'
+        isOpen={leavingStudio !== null}
+        onClose={() => setLeavingStudio(null)}
+        actions={
+          <>
+            <Button color='primary' variant='text' size='small' onClick={() => setLeavingStudio(null)}>
+              Seguir editando
+            </Button>
+            <Button
+              color='primary'
+              variant='outlined'
+              size='small'
+              onClick={() => {
+                const next = leavingStudio;
+
+                setLeavingStudio(null);
+                setStudioDirty(false);
+
+                if (next) setPlace(next);
+              }}
+            >
+              Descartar
+            </Button>
+          </>
+        }
+      >
+        <p className='t-body text-ash'>Si sales, los datos del PDF vuelven a como estaban guardados.</p>
       </Dialog>
       <Dialog
         id='quote-reopen'

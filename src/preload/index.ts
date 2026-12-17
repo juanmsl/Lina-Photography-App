@@ -25,7 +25,12 @@ const invoke =
 const api = {
   ...Object.fromEntries(
     Object.entries(CHANNELS)
-      .filter(([name]) => !['onProgress', 'onUpdateStatus', 'onMenuCommand', 'importFiles'].includes(name))
+      .filter(
+        ([name]) =>
+          !['onProgress', 'onUpdateStatus', 'onMenuCommand', 'onOpenQuote', 'onQuotesChanged', 'importFiles'].includes(
+            name,
+          ),
+      )
       .map(([name, channel]) => [name, invoke(channel)]),
   ),
   // Dropped files only reach the main process as paths, which only the preload can read.
@@ -34,6 +39,8 @@ const api = {
   onProgress: subscribe<Progress>(CHANNELS.onProgress),
   onUpdateStatus: subscribe<UpdateStatus>(CHANNELS.onUpdateStatus),
   onMenuCommand: subscribe<MenuCommand>(CHANNELS.onMenuCommand),
+  onOpenQuote: subscribe<string>(CHANNELS.onOpenQuote),
+  onQuotesChanged: subscribe<number>(CHANNELS.onQuotesChanged),
 } as unknown as ReveladoApi;
 
 contextBridge.exposeInMainWorld('revelado', api);

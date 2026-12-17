@@ -11,13 +11,16 @@ import {
   DEFAULT_PDF_OPTIONS,
   CONTINGENCY_OPTIONS,
   DEPOSIT_OPTIONS,
+  FOLLOW_UP_DAYS,
   LAST_STEP,
   MARGIN_MAX,
   MARGIN_OPTIONS,
   ROUNDING_OPTIONS,
   VALIDITY_OPTIONS,
+  dayAfter,
   emptyClient,
   emptyEvent,
+  formatQuoteNumber,
   fromTemplate,
   nextQuoteNumber,
   quoteView,
@@ -32,9 +35,12 @@ import {
   type QuoteCounters,
   type QuoteView,
   type Rates,
+  type SentVia,
   type ServiceDefaults,
   type ServiceRates,
 } from '../shared/quotes';
+
+import { readStudio } from './settings';
 
 /**
  * The Cotizador's data, on this computer only (docs/cotizador.md → Storage), in the app data folder
@@ -268,6 +274,9 @@ const cleanPdf = (pdf: Partial<PdfOptions> | undefined): PdfOptions => ({
 
 const step = (value: unknown, fallback: number) => count(value, LAST_STEP) || fallback;
 
+/** A quote that has not left yet: how it was sent and its reminder. */
+const NOT_SENT = { sentVia: null, sentTo: '', followUp: null, followUpDone: false } as const;
+
 /**
  * Starts a quote from a service's template, or blank (`serviceId` null, "En blanco"). It takes its number now
  * (step 1's "Continuar"), from the counter of the current year, and is saved as a Borrador.
@@ -294,9 +303,10 @@ export const createQuote = async (serviceId: string | null): Promise<QuoteView> 
     sentAt: null,
     acceptedAt: null,
     activity: [{ at, text: service ? `Creado con la plantilla ${service.name}` : 'Creado en blanco' }],
-    pdf: { ...DEFAULT_PDF_OPTIONS },
+    pdf: { ...DEFAULT_PDF_OPTIONS, theme: (await readStudio()).theme },
     pdfPath: null,
     payments: [],
+    ...NOT_SENT,
     step: 2,
     reached: 2,
   };
@@ -390,20 +400,97 @@ export const getQuote = async (id: string): Promise<Quote> => {
   return quote;
 };
 
+const SENT_TEXT: Record<SentVia, (to: string, again: boolean) => string> = {
+  download: (_, again) => (again ? 'PDF descargado de nuevo' : 'PDF descargado'),
+  email: (to, again) => `${again ? 'Reenviado' : 'Enviado'} por correo a ${to}`,
+  whatsapp: (to, again) => `${again ? 'Reenviado' : 'Enviado'} por WhatsApp${to ? ` a ${to}` : ''}`,
+};
+
 /**
- * Notes that the quote's PDF was saved at `path`. A draft becomes Enviado then (its validity counts from today); a
- * quote already sent keeps its date.
+ * Notes that the quote's PDF was saved at `path` and how it left (downloaded, emailed, opened in WhatsApp). A draft
+ * becomes Enviado then: its validity counts from today and the follow-up reminder is set a week later. A quote
+ * already sent keeps its date and its reminder.
  */
-export const markPdfSaved = (id: string, path: string) =>
+export const markProposalSent = (id: string, path: string, via: SentVia, to = '') =>
+  updateQuote(id, (quote, at) => {
+    const first = quote.status === 'draft';
+
+    return {
+      ...quote,
+      pdfPath: path,
+      sentVia: via,
+      sentTo: to,
+      ...(first
+        ? {
+            status: 'sent' as const,
+            sentAt: at,
+            step: LAST_STEP,
+            reached: LAST_STEP,
+            followUp: dayAfter(at, FOLLOW_UP_DAYS),
+            followUpDone: false,
+          }
+        : {}),
+      activity: [...quote.activity, { at, text: SENT_TEXT[via](to, !first) }],
+    };
+  });
+
+/** "Recordarme hacer seguimiento": on (a week after it was sent, or tomorrow if that passed) or off. */
+export const setFollowUp = (id: string, on: boolean) =>
+  updateQuote(id, (quote, at) => {
+    if (quote.status === 'draft') throw new Error('Un borrador todavía no se ha enviado.');
+
+    const due = dayAfter(quote.sentAt ?? at, FOLLOW_UP_DAYS);
+    const tomorrow = dayAfter(at, 1);
+
+    // A week after sending, or tomorrow when that day has already passed.
+    return { ...quote, followUp: on ? (due < tomorrow ? tomorrow : due) : null, followUpDone: false };
+  });
+
+const today = () => dayAfter(new Date().toISOString(), 0);
+
+/** Quotes still Enviado whose follow-up day has come and was not shown yet. */
+export const dueFollowUps = async (): Promise<Array<QuoteView>> => {
+  const now = new Date();
+  const day = today();
+
+  return (await readQuotesFile()).quotes
+    .map(quote => quoteView(quote, now))
+    .filter(quote => quote.status === 'sent' && quote.followUp && !quote.followUpDone && quote.followUp <= day);
+};
+
+/** The reminder was shown: noted in the activity, never shown again. */
+export const markFollowUpDone = (id: string) =>
   updateQuote(id, (quote, at) => ({
     ...quote,
-    pdfPath: path,
-    ...(quote.status === 'draft' ? { status: 'sent' as const, sentAt: at, step: LAST_STEP, reached: LAST_STEP } : {}),
-    activity: [
-      ...quote.activity,
-      { at, text: quote.status === 'draft' ? 'PDF descargado' : 'PDF descargado de nuevo' },
-    ],
+    followUpDone: true,
+    activity: [...quote.activity, { at, text: 'Recordatorio de seguimiento' }],
   }));
+
+/** The next quote number this year, and the lowest it may be set to (12 · Datos del PDF → Numeración). */
+export const numbering = async (now = new Date()) => {
+  const { counters } = await readQuotesFile();
+  const year = now.getFullYear();
+  const last = counters[String(year)] ?? 0;
+
+  return { year, nextNumber: last + 1, minNumber: last + 1 };
+};
+
+/** Numeración: the next quote of this year takes `next`. Only forward: the numbers skipped are never given out. */
+export const setNextNumber = async (next: number) => {
+  const file = await readQuotesFile();
+  const year = String(new Date().getFullYear());
+  const last = file.counters[year] ?? 0;
+  const value = Math.floor(Number(next));
+
+  if (!Number.isFinite(value) || value > 999) throw new Error('El número tiene que estar entre 1 y 999.');
+
+  if (value <= last)
+    throw new Error(
+      `Los números hasta el ${formatQuoteNumber(Number(year), last)} ya se usaron o se saltaron: sigue desde el ${last + 1}.`,
+    );
+
+  await writeJson(quotesFile(), { ...file, counters: { ...file.counters, [year]: value - 1 } });
+};
 
 /** "Marcar aceptado" (an Enviado, also a Vencido) and its undo, "Volver a enviado". */
 export const setQuoteAccepted = (id: string, accepted: boolean) =>
@@ -430,6 +517,8 @@ export const reopenQuote = (id: string) =>
       status: 'draft',
       sentAt: null,
       acceptedAt: null,
+      followUp: null,
+      followUpDone: false,
       step: LAST_STEP,
       reached: LAST_STEP,
       activity: [...quote.activity, { at, text: 'Volvió a borrador' }],
@@ -463,6 +552,7 @@ export const duplicateQuote = async (id: string): Promise<QuoteView> => {
     acceptedAt: null,
     pdfPath: null,
     payments: [],
+    ...NOT_SENT,
     activity: [{ at, text: `Duplicado de ${source.number}` }],
     step: 2,
     reached: LAST_STEP,
@@ -492,5 +582,19 @@ export const addPayment = (id: string, payment: Omit<QuotePayment, 'id'>) =>
         ...quote.activity,
         { at, text: `Pago de ${formatMoney(value)} registrado${note ? ` (${note})` : ''}` },
       ],
+    };
+  });
+
+/** Deletes a payment registered by mistake. */
+export const deletePayment = (id: string, paymentId: string) =>
+  updateQuote(id, (quote, at) => {
+    const payment = quote.payments.find(p => p.id === paymentId);
+
+    if (!payment) throw new Error('Ese pago ya no existe.');
+
+    return {
+      ...quote,
+      payments: quote.payments.filter(p => p.id !== paymentId),
+      activity: [...quote.activity, { at, text: `Pago de ${formatMoney(payment.amount)} borrado` }],
     };
   });
