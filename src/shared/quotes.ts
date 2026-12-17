@@ -16,10 +16,21 @@ export type CostConcept = {
   /** "horas", "fotos"… */
   unit: string;
   unitValue: number;
+  /**
+   * The line the client reads in the PDF's "Qué incluye" ("Fotógrafa principal durante {n} horas"; `{n}` is the
+   * quantity). Empty: the concept stays out of the PDF.
+   */
+  clientText?: string;
 };
 
 /** A rubro: "Equipo humano", "Postproducción"… */
-export type CostGroup = { id: string; name: string; concepts: Array<CostConcept> };
+export type CostGroup = {
+  id: string;
+  name: string;
+  concepts: Array<CostConcept>;
+  /** Its title in the PDF ("Antes de la boda"); empty: its own name. */
+  clientName?: string;
+};
 
 /** What a new quote of a service starts with (Tarifas → "Valores por defecto"). */
 export type ServiceDefaults = {
@@ -39,6 +50,10 @@ export type ServiceRates = {
   gradient: [string, string];
   groups: Array<CostGroup>;
   defaults: ServiceDefaults;
+  /** The PDF's opening paragraph, copied to each new quote. */
+  intro: string;
+  /** The PDF's "Condiciones", one line each, copied to each new quote. */
+  conditions: Array<string>;
 };
 
 export type Rates = { services: Array<ServiceRates> };
@@ -72,6 +87,28 @@ export type QuotePricing = PriceSettings & { validityDays: number };
 
 export type QuoteActivity = { at: string; text: string };
 
+/** Step 5 · PDF's options (Figma 07), kept with each quote. */
+export type PdfOptions = {
+  theme: 'light' | 'dark';
+  /** "Precio por concepto": each line of "Qué incluye" with its share of the price. */
+  itemPrices: boolean;
+  conditions: boolean;
+  signature: boolean;
+  /** Empty: the automatic name (`defaultFileName`). */
+  fileName: string;
+};
+
+export const DEFAULT_PDF_OPTIONS: PdfOptions = {
+  theme: 'light',
+  itemPrices: false,
+  conditions: true,
+  signature: true,
+  fileName: '',
+};
+
+/** A payment the client made ("Registrar un pago"). */
+export type QuotePayment = { id: string; amount: number; /** `YYYY-MM-DD`. */ date: string; note: string };
+
 export type Quote = {
   id: string;
   /** `2026-014`. */
@@ -90,7 +127,14 @@ export type Quote = {
   sentAt: string | null;
   acceptedAt: string | null;
   activity: Array<QuoteActivity>;
-  /** The wizard step a draft was left on (1 Servicio … 4 Precio), to open it there again. */
+  /** The PDF's texts, copied from the service (Tarifas) when the quote is made. */
+  intro: string;
+  conditions: Array<string>;
+  pdf: PdfOptions;
+  /** Where its PDF was last saved, to open the folder. */
+  pdfPath: string | null;
+  payments: Array<QuotePayment>;
+  /** The wizard step a draft was left on (1 Servicio … 5 PDF), to open it there again. */
   step?: number;
   /** The furthest step reached: steps before it show as done in the wizard's sidebar. */
   reached?: number;
@@ -133,8 +177,8 @@ export const WEDDING_MOMENTS = [
 /** A quote made from "En blanco": no service template. */
 export const BLANK_SERVICE = { id: 'blank', name: 'Sin plantilla' };
 
-/** The wizard steps that exist so far (5 · PDF arrives in stage 4). */
-export const LAST_STEP = 4;
+/** The wizard's last step: 5 · PDF. */
+export const LAST_STEP = 5;
 
 /** Weddings speak of "la pareja" and "la boda", and have guests and moments. */
 export const isWedding = (quote: Pick<Quote, 'serviceId' | 'serviceName'>) =>
@@ -150,6 +194,18 @@ export const fromTemplate = (service: ServiceRates | null, defaults: ServiceDefa
     concepts: group.concepts.map(concept => ({ ...concept, id: crypto.randomUUID() })),
   })),
   pricing: pricingFromDefaults(service?.defaults ?? defaults),
+  intro: service?.intro ?? '',
+  conditions: [...(service?.conditions ?? [])],
+});
+
+/** Fills what quotes saved before a field existed are missing (stage 4 added the PDF's texts and payments). */
+export const withQuoteDefaults = (quote: Quote): Quote => ({
+  ...quote,
+  intro: typeof quote.intro === 'string' ? quote.intro : '',
+  conditions: Array.isArray(quote.conditions) ? quote.conditions : [],
+  pdf: { ...DEFAULT_PDF_OPTIONS, ...quote.pdf },
+  pdfPath: typeof quote.pdfPath === 'string' ? quote.pdfPath : null,
+  payments: Array.isArray(quote.payments) ? quote.payments : [],
 });
 
 export const emptyClient = (): QuoteClient => ({

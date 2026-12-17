@@ -550,3 +550,281 @@ textarea {
     }
   }
 }
+
+/*
+ * The client's proposal (quotes/proposal/ProposalDocument.tsx, Figma "PDF · Propuesta para la pareja"): a fixed
+ * 1240 px page in px, as tall as its content. Its palette is its own (the PDF's Tema option), never the app's.
+ */
+.proposal-light {
+  --p-bg: #f2efea;
+  --p-surface: #e7e2da;
+  --p-border: #d3ccc1;
+  --p-primary: #0a0a0b;
+  --p-secondary: #55555b;
+  --p-muted: #7c7c82;
+  --p-gold: #8f6a28;
+}
+
+.proposal-dark {
+  --p-bg: #0a0a0b;
+  --p-surface: #151517;
+  --p-border: #2a2a2e;
+  --p-primary: #f2efea;
+  --p-secondary: #a3a3a8;
+  --p-muted: #66666c;
+  --p-gold: #c49a4e;
+}
+
+.proposal {
+  display: flex;
+  flex-direction: column;
+  width: 1240px;
+  padding: 88px 96px 72px;
+  background: var(--p-bg);
+  color: var(--p-primary);
+  font-family: var(--font-main);
+  font-size: 16px;
+  line-height: normal;
+  user-select: none;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+
+  /* :where keeps this reset weaker than the classes below, so their paddings win. */
+  & :where(h1, h2, h3, p, ul, dl, dd) {
+    margin: 0;
+    padding: 0;
+  }
+
+  & :where(ul) {
+    list-style: none;
+  }
+
+  & .proposal-muted {
+    color: var(--p-muted);
+  }
+
+  & .proposal-gold {
+    color: var(--p-gold);
+  }
+
+  & .proposal-eyebrow {
+    font-family: var(--font-code);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.96px;
+    text-transform: uppercase;
+  }
+}
+
+.proposal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  white-space: nowrap;
+}
+
+.proposal-brand {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.proposal-signature {
+  font-family: var(--font-serif);
+  font-size: 30px;
+  font-style: italic;
+}
+
+.proposal-number {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  font-family: var(--font-code);
+  font-size: 13px;
+}
+
+.proposal-title {
+  display: flex;
+  flex-direction: column;
+  padding-top: 72px;
+  font-family: var(--font-title);
+  font-size: 80px;
+  font-weight: 800;
+  letter-spacing: -1.6px;
+}
+
+.proposal-subtitle {
+  color: var(--p-gold);
+  font-family: var(--font-serif);
+  font-size: 72px;
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.proposal-intro {
+  max-width: 820px;
+  padding-top: 28px;
+  color: var(--p-secondary);
+  font-size: 20px;
+}
+
+.proposal-facts {
+  display: flex;
+  padding-top: 48px;
+
+  & > div {
+    display: flex;
+    flex: 1 0 0;
+    flex-direction: column;
+    gap: 6px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--p-border);
+  }
+
+  & dd {
+    font-weight: 500;
+  }
+}
+
+.proposal-includes {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding-top: 48px;
+}
+
+.proposal-groups {
+  display: grid;
+  grid-template-columns: repeat(3, 316px);
+  gap: 36px 48px;
+}
+
+.proposal-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  & h3 {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    font-family: var(--font-serif);
+    font-size: 30px;
+    font-style: italic;
+    font-weight: 400;
+
+    & span {
+      font-family: var(--font-code);
+      font-size: 13px;
+      font-style: normal;
+    }
+  }
+
+  & ul {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: var(--p-secondary);
+  }
+
+  & li {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+  }
+}
+
+.proposal-price {
+  flex-shrink: 0;
+  color: var(--p-primary);
+  font-family: var(--font-code);
+  font-size: 14px;
+}
+
+.proposal-money {
+  display: flex;
+  align-items: flex-start;
+  gap: 48px;
+  padding-top: 56px;
+}
+
+.proposal-total {
+  display: flex;
+  flex: 1 0 0;
+  flex-direction: column;
+  gap: 8px;
+  padding: 28px 32px;
+  border: 1px solid var(--p-border);
+  border-radius: 12px;
+  background: var(--p-surface);
+  color: var(--p-secondary);
+
+  & strong {
+    color: var(--p-primary);
+    font-family: var(--font-title);
+    font-size: 72px;
+    font-weight: 800;
+    letter-spacing: -1.44px;
+  }
+}
+
+.proposal-conditions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 360px;
+
+  & ul {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    color: var(--p-secondary);
+  }
+}
+
+.proposal-sign {
+  display: flex;
+  gap: 48px;
+  padding-top: 120px;
+
+  & > div {
+    display: flex;
+    flex: 1 0 0;
+    flex-direction: column;
+    gap: 6px;
+    padding-top: 12px;
+    border-top: 1px solid var(--p-primary);
+    font-weight: 500;
+  }
+
+  & .proposal-muted {
+    font-family: var(--font-code);
+    font-size: 13px;
+    font-weight: 400;
+  }
+}
+
+.proposal-footer {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 40px;
+  font-family: var(--font-code);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.proposal-footer-alone {
+  padding-top: 96px;
+}
+
+/* The print window (`?proposal=<id>`): only the document, top left, nothing clipped. */
+html.proposal-print,
+html.proposal-print body,
+html.proposal-print #root {
+  height: auto;
+  overflow: visible;
+  margin: 0;
+  background: transparent;
+}

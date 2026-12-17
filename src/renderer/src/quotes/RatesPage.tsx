@@ -1,4 +1,4 @@
-import { Button, Input, Select } from 'polpo/components';
+import { Button, Input, Select, Textarea } from 'polpo/components';
 import { useState } from 'react';
 
 import { formatMoney, quoteTotals } from '../../../shared/quote-math';
@@ -212,6 +212,30 @@ export const RatesPage = ({
               />
             </div>
           ))}
+        </div>
+        <div className='flex flex-col gap-3'>
+          <span className='eyebrow'>En el PDF</span>
+          <Textarea
+            name={`${service.id}-intro`}
+            label='Introducción'
+            rows={4}
+            resize='vertical'
+            value={service.intro}
+            setValue={intro => setService({ ...service, intro })}
+            placeholder='Gracias por pensar en mí…'
+          />
+          <Textarea
+            name={`${service.id}-conditions`}
+            label='Condiciones · una por línea'
+            rows={4}
+            resize='vertical'
+            value={service.conditions.join('\n')}
+            setValue={value => setService({ ...service, conditions: value.split('\n') })}
+            placeholder='La fecha queda reservada al recibir el anticipo.'
+          />
+          <span className='font-code t-small text-smoke'>
+            El PDF agrega solo si los valores incluyen IVA. Los textos de cada concepto se editan desde su menú ···.
+          </span>
         </div>
         <InfoSection label='Con estos valores'>
           <InfoRow label='Costo base' value={formatMoney(totals.directCost)} />

@@ -1,6 +1,8 @@
 import { Button } from 'polpo/components';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { LuDownload } from 'react-icons/lu';
 
+import { pdfFileName } from '../../../../shared/proposal';
 import { formatMoney, groupTotal, quoteTotals } from '../../../../shared/quote-math';
 import { DEFAULT_SERVICE_DEFAULTS } from '../../../../shared/quote-templates';
 import {
@@ -22,10 +24,13 @@ import { Breadcrumb, PageTitle } from '../parts';
 
 import { ClientInspector, ClientStep } from './ClientStep';
 import { CostsInspector, CostsStep } from './CostsStep';
+import { PdfInspector, PdfStep } from './PdfStep';
 import { PriceInspector, PriceStep, priceFor } from './PriceStep';
 import { ServiceInspector, ServiceStep } from './ServiceStep';
 import { WizardSidebar, type StepItem } from './WizardSidebar';
 import { ActionBar } from './parts';
+
+import type { SavedPdf } from '../../../../shared/api';
 
 /** How long the wizard waits after a change before saving the draft. */
 const SAVE_DELAY = 500;
@@ -35,7 +40,11 @@ const TITLES: Record<number, [string, string]> = {
   2: ['Cliente y evento', '¿para quién y cuándo?'],
   3: ['Costos', '¿qué cuesta hacerla?'],
   4: ['Precio', '¿cuánto cobrar?'],
+  5: ['PDF', 'revisa y envía'],
 };
+
+/** Drafts saved before the wizard remembered its step open at Precio. */
+const OLD_DRAFT_STEP = 4;
 
 const toQuote = ({ expiresAt: _expiresAt, status: _status, ...view }: QuoteView): Quote => ({
   ...view,
@@ -52,16 +61,18 @@ type Props = {
   onExit: (quoteId: string | null) => void;
   /** "Editar la plantilla en Tarifas". */
   onRates: () => void;
+  /** "Descargar PDF" saved it: the quote is Enviado now (09). */
+  onSent: (saved: SavedPdf) => void;
 };
 
 /**
- * Making a quote (Figma 03–06): 1 Servicio, 2 Cliente y evento, 3 Costos, 4 Precio (5 · PDF arrives in stage 4).
- * The draft is created, with its number, when step 1 continues; from then on every change is saved a moment later,
- * so leaving keeps it.
+ * Making a quote (Figma 03–07): 1 Servicio, 2 Cliente y evento, 3 Costos, 4 Precio, 5 PDF. The draft is created,
+ * with its number, when step 1 continues; from then on every change is saved a moment later, so leaving keeps it.
+ * "Descargar PDF" saves the proposal where Lina chooses and the quote becomes Enviado.
  */
-export const QuoteWizard = ({ services, initial, onExit, onRates }: Props) => {
+export const QuoteWizard = ({ services, initial, onExit, onRates, onSent }: Props) => {
   const [quote, setQuote] = useState<Quote | null>(() => (initial ? toQuote(initial) : null));
-  const [step, setStep] = useState(() => (initial ? Math.min(initial.step ?? LAST_STEP, LAST_STEP) : 1));
+  const [step, setStep] = useState(() => (initial ? Math.min(initial.step ?? OLD_DRAFT_STEP, LAST_STEP) : 1));
   const [pick, setPick] = useState<string | null>(() => {
     if (initial) return initial.serviceId === BLANK_SERVICE.id ? null : initial.serviceId;
 
@@ -181,6 +192,25 @@ export const QuoteWizard = ({ services, initial, onExit, onRates }: Props) => {
     }
   };
 
+  /** "Descargar PDF": saves what is pending, then asks the main process where to save the proposal. */
+  const download = async () => {
+    if (!quote) return;
+
+    setBusy(true);
+
+    try {
+      await flush();
+
+      const saved = await api.saveQuotePdf(quote.id);
+
+      if (saved) onSent(saved);
+    } catch (error) {
+      setSaveError(`No se pudo guardar el PDF: ${(error as Error).message}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const wedding = quote ? isWedding(quote) : false;
   const totals = quote ? quoteTotals(quote.groups, quote.pricing) : null;
   const named = quote ? hasClientName(quote.client) : false;
@@ -199,7 +229,9 @@ export const QuoteWizard = ({ services, initial, onExit, onRates }: Props) => {
 
     if (number === 3) return `Costo ${formatMoney(directCost(quote))}`;
 
-    return formatMoney(totals?.price ?? 0);
+    if (number === 4) return formatMoney(totals?.price ?? 0);
+
+    return 'Revisado';
   };
 
   const currentDetail: Record<number, string> = {
@@ -207,6 +239,7 @@ export const QuoteWizard = ({ services, initial, onExit, onRates }: Props) => {
     2: wedding ? 'Datos de la pareja y la boda' : 'Datos del cliente y la sesión',
     3: 'Conceptos y valores',
     4: 'Margen, anticipo y validez',
+    5: 'Revisa y envía',
   };
 
   const steps: Array<StepItem> = ['Servicio', 'Cliente y evento', 'Costos', 'Precio', 'PDF'].map((name, index) => {
@@ -286,14 +319,33 @@ export const QuoteWizard = ({ services, initial, onExit, onRates }: Props) => {
         </Button>
       </ActionBar>
     );
-  } else {
+  } else if (step === 4) {
     body = <PriceStep quote={quote} onChange={pricing => update({ ...quote, pricing })} />;
     inspector = <PriceInspector quote={quote} />;
     bar = (
       <ActionBar title={formatMoney(totals?.price ?? 0)} detail={`precio para ${priceFor(quote)}`}>
         {back}
-        <Button color='accent' variant='solid' size='small' disabled title='El PDF llega en la próxima versión.'>
+        <Button color='accent' variant='solid' size='small' onClick={() => goStep(5)}>
           Ver el PDF
+        </Button>
+      </ActionBar>
+    );
+  } else {
+    const later = 'Llega en la próxima versión.';
+
+    body = <PdfStep quote={quote} />;
+    inspector = <PdfInspector quote={quote} onChange={pdf => update({ ...quote, pdf })} />;
+    bar = (
+      <ActionBar title={pdfFileName(quote)} detail='A4 · 1 página'>
+        {back}
+        <Button color='primary' variant='outlined' size='small' disabled title={later}>
+          WhatsApp
+        </Button>
+        <Button color='primary' variant='outlined' size='small' disabled title={later}>
+          Enviar por correo
+        </Button>
+        <Button color='accent' variant='solid' size='small' disabled={busy} onClick={() => void download()}>
+          <LuDownload /> {busy ? 'Guardando…' : 'Descargar PDF'}
         </Button>
       </ActionBar>
     );

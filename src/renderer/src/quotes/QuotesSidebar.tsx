@@ -15,7 +15,11 @@ import type { ServiceRates } from '../../../shared/quotes';
 export type QuotesPlace =
   | { kind: 'list'; status: StatusFilter; serviceId: string | null }
   | { kind: 'rates' }
-  | { kind: 'wizard'; quoteId: string | null; key: number };
+  | { kind: 'wizard'; quoteId: string | null; key: number }
+  /** 09: the PDF was just saved. */
+  | { kind: 'sent'; quoteId: string; path: string; size: number }
+  /** 10: a quote that was sent. */
+  | { kind: 'detail'; quoteId: string };
 
 const STATUSES: Array<{ id: Exclude<StatusFilter, 'all'>; label: string }> = [
   { id: 'draft', label: 'Borradores' },

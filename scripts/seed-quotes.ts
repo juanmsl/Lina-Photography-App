@@ -15,6 +15,7 @@ import { join } from 'node:path';
 
 import { BODA_GROUPS, DEFAULT_SERVICES } from '../src/shared/quote-templates.ts';
 import {
+  DEFAULT_PDF_OPTIONS,
   pricingFromDefaults,
   type CostGroup,
   type Person,
@@ -318,6 +319,11 @@ const quotes: Array<Quote> = SEEDS.map(seed => {
     sentAt: seed.sent ? iso(seed.sent) : null,
     acceptedAt: seed.status === 'accepted' ? iso(seed.updated) : null,
     activity,
+    intro: service.intro,
+    conditions: [...service.conditions],
+    pdf: { ...DEFAULT_PDF_OPTIONS },
+    pdfPath: null,
+    payments: [],
   };
 });
 

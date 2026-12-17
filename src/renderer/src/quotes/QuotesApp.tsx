@@ -3,19 +3,21 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LuPlus } from 'react-icons/lu';
 
 import { quoteTotals } from '../../../shared/quote-math';
-import { clientName, type QuoteView, type Rates, type ServiceRates } from '../../../shared/quotes';
+import { clientName, type QuotePayment, type QuoteView, type Rates, type ServiceRates } from '../../../shared/quotes';
 import { api } from '../api';
 import { Dialog } from '../components/Dialog';
 import { QuoteIcon } from '../components/rail/QuoteIcon';
 
+import { QuoteDetail } from './QuoteDetail';
 import { QuoteInspector } from './QuoteInspector';
 import { QuoteList, type QuoteRow, type QuoteSort, type StatusFilter } from './QuoteList';
 import { QuotesSidebar, type QuotesPlace } from './QuotesSidebar';
 import { RatesPage } from './RatesPage';
+import { SentPage } from './SentPage';
 import { QuoteWizard } from './wizard/QuoteWizard';
 
 /** What the title bar needs to know: its search only works on the list. */
-export type QuotesMode = 'loading' | 'empty' | 'list' | 'rates' | 'wizard';
+export type QuotesMode = 'loading' | 'empty' | 'list' | 'rates' | 'wizard' | 'sent' | 'detail';
 
 const STATUS_CRUMB: Record<StatusFilter, string> = {
   all: 'Todos',
@@ -105,6 +107,8 @@ export const QuotesApp = ({ active, search, onMode, newRequest }: Props) => {
   const [pending, setPending] = useState<QuotesPlace | null>(null);
   const [deleting, setDeleting] = useState<QuoteView | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [reopening, setReopening] = useState<QuoteView | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -177,6 +181,7 @@ export const QuotesApp = ({ active, search, onMode, newRequest }: Props) => {
       setDraft(null);
     }
 
+    setActionError(null);
     setPlace(next);
   };
 
@@ -198,6 +203,59 @@ export const QuotesApp = ({ active, search, onMode, newRequest }: Props) => {
     if (quoteId) setSelectedId(quoteId);
 
     go({ kind: 'list', status: 'all', serviceId: null });
+  };
+
+  /** Runs an action of 01, 09 or 10, showing its error where Lina is. */
+  const run = async (work: () => Promise<void>) => {
+    setActionError(null);
+
+    try {
+      await work();
+    } catch (error) {
+      setActionError((error as Error).message);
+    }
+  };
+
+  const toList = (quoteId: string) => {
+    setSelectedId(quoteId);
+    go({ kind: 'list', status: 'all', serviceId: null });
+  };
+
+  const downloadPdf = (quote: QuoteView) =>
+    run(async () => {
+      if (await api.saveQuotePdf(quote.id)) await load();
+    });
+
+  const reveal = (quote: QuoteView) => run(() => api.revealQuotePdf(quote.id));
+
+  const setAccepted = (quote: QuoteView, accepted: boolean) =>
+    run(async () => {
+      await api.setQuoteAccepted(quote.id, accepted);
+      await load();
+    });
+
+  const duplicate = (quote: QuoteView) =>
+    run(async () => {
+      const copy = await api.duplicateQuote(quote.id);
+
+      await load();
+      go({ kind: 'wizard', quoteId: copy.id, key: Date.now() });
+    });
+
+  const reopen = () =>
+    run(async () => {
+      if (!reopening) return;
+
+      const quote = await api.reopenQuote(reopening.id);
+
+      setReopening(null);
+      await load();
+      go({ kind: 'wizard', quoteId: quote.id, key: Date.now() });
+    });
+
+  const addPayment = async (quote: QuoteView, payment: Omit<QuotePayment, 'id'>) => {
+    await api.addPayment(quote.id, payment);
+    await load();
   };
 
   const removeDraft = async () => {
@@ -251,6 +309,9 @@ export const QuotesApp = ({ active, search, onMode, newRequest }: Props) => {
     [rows],
   );
 
+  const placeQuote =
+    place.kind === 'sent' || place.kind === 'detail' ? (quotes?.find(q => q.id === place.quoteId) ?? null) : null;
+
   let content;
 
   if (loadError) {
@@ -271,8 +332,38 @@ export const QuotesApp = ({ active, search, onMode, newRequest }: Props) => {
         initial={quotes?.find(quote => quote.id === place.quoteId) ?? null}
         onExit={exitWizard}
         onRates={() => go({ kind: 'rates' })}
+        onSent={saved => {
+          void load();
+          setSelectedId(saved.quote.id);
+          go({ kind: 'sent', quoteId: saved.quote.id, path: saved.path, size: saved.size });
+        }}
       />
     );
+  } else if ((place.kind === 'sent' || place.kind === 'detail') && placeQuote) {
+    content =
+      place.kind === 'sent' ? (
+        <SentPage
+          quote={placeQuote}
+          path={place.path}
+          size={place.size}
+          error={actionError}
+          onReveal={() => void reveal(placeQuote)}
+          onView={() => go({ kind: 'detail', quoteId: placeQuote.id })}
+          onBack={() => toList(placeQuote.id)}
+        />
+      ) : (
+        <QuoteDetail
+          key={placeQuote.id}
+          quote={placeQuote}
+          error={actionError}
+          onDuplicate={() => void duplicate(placeQuote)}
+          onEdit={() => setReopening(placeQuote)}
+          onAccepted={accepted => void setAccepted(placeQuote, accepted)}
+          onDownload={() => void downloadPdf(placeQuote)}
+          onReveal={() => void reveal(placeQuote)}
+          onPayment={payment => addPayment(placeQuote, payment)}
+        />
+      );
   } else if (place.kind === 'rates' && draft) {
     content = (
       <RatesPage
@@ -312,6 +403,9 @@ export const QuotesApp = ({ active, search, onMode, newRequest }: Props) => {
         <QuoteInspector
           quote={selected}
           onEdit={quote => go({ kind: 'wizard', quoteId: quote.id, key: Date.now() })}
+          onView={quote => go({ kind: 'detail', quoteId: quote.id })}
+          onDownload={quote => void downloadPdf(quote)}
+          error={actionError}
           onDelete={quote => {
             setDeleteError(null);
             setDeleting(quote);
@@ -323,7 +417,14 @@ export const QuotesApp = ({ active, search, onMode, newRequest }: Props) => {
 
   return (
     <>
-      {place.kind !== 'wizard' && <QuotesSidebar rows={rows} services={draft ?? services} place={place} onPlace={go} />}
+      {place.kind !== 'wizard' && (
+        <QuotesSidebar
+          rows={rows}
+          services={draft ?? services}
+          place={placeQuote ? { kind: 'list', status: placeQuote.status, serviceId: null } : place}
+          onPlace={go}
+        />
+      )}
       {content}
       <Dialog
         id='rates-unsaved'
@@ -347,6 +448,29 @@ export const QuotesApp = ({ active, search, onMode, newRequest }: Props) => {
       >
         <p className='t-body text-ash'>
           Si sales sin guardar, Tarifas vuelve a como estaba. Los presupuestos que ya existen no cambian en ningún caso.
+        </p>
+      </Dialog>
+      <Dialog
+        id='quote-reopen'
+        title='¿Editar el presupuesto?'
+        voice={reopening ? `el ${reopening.number}` : undefined}
+        isOpen={reopening !== null}
+        onClose={() => setReopening(null)}
+        error={actionError}
+        actions={
+          <>
+            <Button color='primary' variant='text' size='small' onClick={() => setReopening(null)}>
+              Cancelar
+            </Button>
+            <Button color='accent' variant='solid' size='small' onClick={() => void reopen()}>
+              Volver a borrador
+            </Button>
+          </>
+        }
+      >
+        <p className='t-body text-ash'>
+          Vuelve a ser un borrador con el mismo número y se abre en el paso del PDF. Al descargarlo de nuevo queda
+          enviado otra vez, con una nueva fecha de vencimiento. El PDF que ya guardaste no se borra.
         </p>
       </Dialog>
       <Dialog
